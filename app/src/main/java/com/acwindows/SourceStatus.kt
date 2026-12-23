@@ -140,6 +140,9 @@ private fun sourceMeta(source: String): SourceMeta = when (source) {
     "open-meteo" -> SourceMeta("Open-Meteo", "https://open-meteo.com/")
     "nws" -> SourceMeta("NWS · weather.gov", "https://www.weather.gov/")
     "metno" -> SourceMeta("MET Norway", "https://www.met.no/en")
+    "tomorrowio" -> SourceMeta("Tomorrow.io", "https://www.tomorrow.io/")
+    "pirateweather" -> SourceMeta("Pirate Weather", "https://pirateweather.net/")
+    "airnow" -> SourceMeta("EPA AirNow", "https://www.airnow.gov/")
     else -> SourceMeta(source, null)
 }
 
@@ -154,7 +157,7 @@ private fun sourceValues(r: SourceReading, unit: TempUnit): String {
     return if (parts.isEmpty()) "no values" else parts.joinToString(" · ")
 }
 
-/** The merged numbers the app actually reports (the average across the OK sources). */
+/** The merged numbers the app actually reports. */
 private fun consensusValues(c: Consensus, unit: TempUnit): String {
     val parts = mutableListOf<String>()
     c.tempF?.let { parts.add(unit.degUnit(it)) }
@@ -175,9 +178,7 @@ internal fun SourceDetailDialog(sources: List<SourceReading>, consensus: Consens
         title = { Text("Data sources") },
         text = {
             Column {
-                // What the app reports = the average of the OK sources below. Surfaced up top
-                // so a value that looks off can be traced to which source is pulling it.
-                Text("Reported (averaged)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Reported (weighted median)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 Text(consensusValues(consensus, unit), fontSize = 12.sp, color = onVar)
                 Spacer(Modifier.height(8.dp))
                 Text("Per source", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)

@@ -136,7 +136,7 @@
             </LinearLayout>
         </LinearLayout>
         <TextView style="@style/CfgHint"
-            android:text="Colors the temperature line only (defaults 45 and 90). A closed hour whose limiting factor is temperature turns the score bar white or red at the score cutoffs above, not at these." />
+            android:text="Colors the temperature line (defaults 45 and 90 °F). A score bar held down by heat takes the line's color; one held down by cold is ice blue." />
 
         <TextView android:id="@+id/dew_unit_label" style="@style/CfgLabel" android:text="Dew point (°F)" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -205,7 +205,7 @@
             android:textStyle="bold"
             android:paddingBottom="2dp" />
         <TextView style="@style/CfgHint"
-            android:text="Your current location plus up to 19 saved places, in the order the app's bottom selector shows them. Coordinates are only ever sent to the weather providers." />
+            android:text="Your current location plus up to 19 saved places, in the order the app's bottom selector shows them. Coordinates go only to the weather providers and to your phone's own address lookup." />
         <Button
             android:id="@+id/open_locations"
             style="?android:attr/borderlessButtonStyle"
