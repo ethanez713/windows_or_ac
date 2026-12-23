@@ -205,6 +205,7 @@ internal fun ForecastScreen(
     locationMode: LocationProvider.LocationMode,
     updatedAtMs: Long,
     refreshing: Boolean,
+    refreshError: String?,
 ) {
     val context = LocalContext.current
     // Keyed on the refresh time too: for the Current location a fetch can move the
@@ -230,7 +231,7 @@ internal fun ForecastScreen(
     // the open card), so a separate flag — not a nullable sentinel — is what distinguishes
     // "user chose nothing open" from "untouched". Both are saveable, so a config change
     // keeps the user's choice.
-    val todayDate = remember { LocalDate.now().toString() }
+    val todayDate = remember(updatedAtMs) { LocalDate.now().toString() }
     val defaultExpanded = remember(days) {
         if (days.isEmpty()) null else (days.firstOrNull { it.date == todayDate } ?: days.first()).date
     }
@@ -279,6 +280,9 @@ internal fun ForecastScreen(
                 onLocationClick = { context.startActivity(Intent(context, LocationsActivity::class.java)) },
                 onClick = { showSources = true },
             )
+        }
+        refreshError?.let { message ->
+            item { Text(message, color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
         }
         items(displayDays, key = { it.date }) { day ->
             val isToday = day.date == todayDate
