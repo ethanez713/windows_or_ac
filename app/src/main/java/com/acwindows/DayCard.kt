@@ -110,11 +110,11 @@ internal fun DayCard(
                 ) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            summary.highF?.let { unit.deg(it.toDouble()) } ?: "—°",
+                            summary.highF?.let(unit::deg) ?: "—°",
                             fontFamily = Mono, fontSize = 18.sp, color = Skin.chrome.heading,
                         )
                         Text(
-                            " " + (summary.lowF?.let { unit.deg(it.toDouble()) } ?: "—°"),
+                            " " + (summary.lowF?.let(unit::deg) ?: "—°"),
                             fontFamily = Mono, fontSize = 15.sp, color = Skin.chrome.faint,
                         )
                     }

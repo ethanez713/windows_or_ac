@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 
 /**
  * Maps WMO weather codes (Open-Meteo's `weather_code`) onto the bundled
@@ -72,8 +71,8 @@ fun WeatherGlyph(glyph: WxGlyph, size: Dp = 22.dp, modifier: Modifier = Modifier
 data class DaySummary(
     val morningCode: Int?,
     val nightCode: Int?,
-    val highF: Int?,
-    val lowF: Int?,
+    val highF: Double?,
+    val lowF: Double?,
 )
 
 fun summarize(points: List<ForecastPoint>): DaySummary {
@@ -86,7 +85,7 @@ fun summarize(points: List<ForecastPoint>): DaySummary {
     return DaySummary(
         morningCode = nearestCodeTo(9),
         nightCode = nearestCodeTo(21),
-        highF = temps.maxOrNull()?.roundToInt(),
-        lowF = temps.minOrNull()?.roundToInt(),
+        highF = temps.maxOrNull(),
+        lowF = temps.minOrNull(),
     )
 }

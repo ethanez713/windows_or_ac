@@ -206,7 +206,7 @@ internal fun SourceDetailDialog(sources: List<SourceReading>, consensus: Consens
                 Spacer(Modifier.height(6.dp))
                 Text(
                     "Consensus: ${consensus.confidence.name.lowercase()}" +
-                        (if (consensus.tempSpreadF > 0) " · temp spread ${consensus.tempSpreadF.roundToInt()}°F" else ""),
+                        (if (consensus.tempSpreadF > 0) " · temp spread ${unit.deltaFromF(consensus.tempSpreadF).roundToInt()}${unit.suffix}" else ""),
                     fontSize = 11.sp, color = onVar,
                 )
             }
