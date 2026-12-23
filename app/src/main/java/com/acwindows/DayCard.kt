@@ -189,7 +189,7 @@ private fun ConditionNotes(bad: List<Limiting>, points: List<ForecastPoint>, uni
                 Factor.DEW -> p.dewPointF?.let { unit.deg(it) }
                 Factor.AQI -> p.aqi?.toString()
                 Factor.RAIN -> p.precipProb?.let {
-                    "${it.roundToInt()}%" + if (rainIn > 0) " ${fmtIn(rainIn)}" else ""
+                    "${it.roundToInt()}%" + if (rainIn > 0) " ${fmtInches(rainIn)}" else ""
                 }
             } ?: return@forEachIndexed
             if (length > 0) withStyle(SpanStyle(color = sep)) { append(" · ") }

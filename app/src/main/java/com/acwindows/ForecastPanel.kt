@@ -9,6 +9,8 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.content.ContextCompat
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -553,7 +555,8 @@ object ForecastPanel {
         })
         c.save()
         c.clipRect(bar)
-        cloudHalftone(c, x0, x1, bar.top, bar.bottom, cover, dp)
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CloudRamp.CLOUD }
+        CloudRamp.halftone(x0, bar.top, x1, bar.bottom, 2.4f * dp, cover) { cx, cy, radius -> c.drawCircle(cx, cy, radius, dot) }
         c.restore()
         c.drawRect(bar, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = chrome.hairline; style = Paint.Style.STROKE; strokeWidth = 0.75f * dp
@@ -620,48 +623,6 @@ object ForecastPanel {
             while (i < end) { out[i] = mean[p] + i * minGap; i++ }
         }
         return out
-    }
-
-    /**
-     * The Canvas port of the app drawer's `halftone` (Drawer.kt): a hex grid of solid dots
-     * whose area equals each hour's cover, so the white-pixel fraction equals the cover. The
-     * overlap-corrected radius comes from [CloudRamp.dotRatio] — the one place that curve lives.
-     * Cover is interpolated between hours so the screen thickens and thins smoothly.
-     */
-    private fun cloudHalftone(
-        c: Canvas, x0: Float, x1: Float, top: Float, bottom: Float, cover: List<Double?>, dp: Float,
-    ) {
-        val n = cover.size
-        if (n == 0) return
-        val f = FloatArray(n)
-        var last = 0f
-        for (i in 0 until n) {
-            cover[i]?.let { last = (it / 100.0).toFloat().coerceIn(0f, 1f) }
-            f[i] = last
-        }
-        val span = (x1 - x0).coerceAtLeast(1f)
-        fun coverAt(x: Float): Float {
-            if (n == 1) return f[0]
-            val t = ((x - x0) / span).coerceIn(0f, 1f) * (n - 1)
-            val i0 = t.toInt().coerceIn(0, n - 1)
-            val i1 = (i0 + 1).coerceAtMost(n - 1)
-            return f[i0] + (f[i1] - f[i0]) * (t - i0)
-        }
-        val step = 2.4f * dp
-        val rowH = step * 0.8660254f                    // hex packing row pitch, √3/2 · s
-        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CloudRamp.CLOUD }
-        var row = 0
-        var y = top + rowH * 0.5f
-        while (y < bottom + rowH) {
-            var x = x0 + if (row % 2 == 0) 0f else step * 0.5f
-            while (x <= x1) {
-                val cv = coverAt(x)
-                if (cv > 0.01f) c.drawCircle(x, y, CloudRamp.dotRatio(cv) * step, dot)
-                x += step
-            }
-            y += rowH
-            row++
-        }
     }
 
     /**
@@ -805,7 +766,7 @@ object ForecastPanel {
         val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = chrome.heading; textSize = axisText; typeface = WidgetType.monoBold(context)
         }
-        val clock = clockLabel(nowMs)
+        val clock = ForecastBuilder.fmtClock(Instant.ofEpochMilli(nowMs).atZone(ZoneId.systemDefault()).toLocalTime())
         val clockX = min(nowX + 3f * dp, g.x1 - clockPaint.measureText(clock))
         val clockBox = clockX - 4f * dp to clockX + clockPaint.measureText(clock) + 4f * dp
         c.drawText(clock, clockX, baseline, clockPaint)
@@ -876,17 +837,6 @@ object ForecastPanel {
         val n = slice.count()
         return if (n <= 1) 0f else (within / (n - 1)).toFloat().coerceIn(0f, 1f)
     }
-
-    private fun clockLabel(nowMs: Long): String {
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
-        val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
-        val m = cal.get(java.util.Calendar.MINUTE)
-        val h12 = (h % 12).let { if (it == 0) 12 else it }
-        return "%d:%02d %s".format(h12, m, if (h < 12) "AM" else "PM")
-    }
-
-    private fun fmtInches(v: Double): String =
-        (if (v >= 0.1) String.format("%.1f", v) else String.format("%.2f", v)) + "″"
 
     private fun ellipsize(text: String, paint: Paint, room: Float): String {
         if (room <= 0) return ""

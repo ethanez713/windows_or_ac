@@ -129,7 +129,11 @@ fun DetailDrawer(
                     "cld", points.map { it.cloudPct },
                     CloudRamp.skySweep(points.map { it.isDay }),
                     fmt = { "${it.roundToInt()}%" }, show = BarValues.NONE, sel = sel, tm = tm,
-                    overlay = { g -> halftone(g, points.map { it.cloudPct }) },
+                    overlay = { g ->
+                        CloudRamp.halftone(g.left, 0f, g.right, size.height, 2.4.dp.toPx(), points.map { it.cloudPct }) { x, y, radius ->
+                            drawCircle(Color(CloudRamp.CLOUD), radius, Offset(x, y))
+                        }
+                    },
                 )
                 Spacer(Modifier.height(4.dp))
                 RainBlock(points, stepMinutes, tm, nowFrac, selFrac)
@@ -166,7 +170,7 @@ private fun ReadingsLine(points: List<ForecastPoint>, stepMinutes: Int, unit: Te
         p.precipProb?.takeIf { it > 0 }?.let { prob ->
             val rain = buildString {
                 append("rain ${prob.roundToInt()}%")
-                (p.precipIn ?: 0.0).takeIf { it > 0 }?.let { append(" ${fmtIn(it)}") }
+                (p.precipIn ?: 0.0).takeIf { it > 0 }?.let { append(" ${fmtInches(it)}") }
             }
             parts += rain to d.rain
         }
@@ -436,7 +440,7 @@ private fun RainBlock(
             val p = points[peak]
             val text = buildString {
                 append("${(p.precipProb ?: 0.0).roundToInt()}%")
-                (p.precipIn ?: 0.0).takeIf { it > 0 }?.let { append("  ${fmtIn(it)}") }
+                (p.precipIn ?: 0.0).takeIf { it > 0 }?.let { append("  ${fmtInches(it)}") }
             }
             val storm = (p.thunderProb ?: 0.0) >= THUNDER_ALERT_PCT
             val halo = if (chrome.dark) Color(0xCC000000) else Color(0xCCFFFFFF)
@@ -472,7 +476,7 @@ private fun TimeAxis(points: List<ForecastPoint>, tm: TextMeasurer, nowFrac: Flo
         var clockBox: ClosedFloatingPointRange<Float>? = null
         if (nowFrac != null) {
             val l = tm.measure(
-                nowClock(),
+                ForecastBuilder.fmtClock(java.time.LocalTime.now()),
                 TextStyle(color = chrome.heading, fontSize = AXIS_TEXT, fontFamily = Mono, fontWeight = FontWeight.SemiBold),
             )
             val x = (g.xAtFrac(nowFrac) + 3.dp.toPx()).coerceAtMost(size.width - l.size.width)
@@ -574,48 +578,6 @@ private fun gridValues(lo: Double, hi: Double, count: Int): List<Double> {
  */
 private fun DrawScope.fieldBg(g: Plot, chrome: ChromeColors) {
     drawRect(chrome.sunken, topLeft = Offset(g.left, g.top), size = Size(g.right - g.left, g.bottom - g.top))
-}
-
-/**
- * Cloud cover as an amplitude-modulated halftone over the sky base: a hex grid of solid dots
- * whose AREA equals the hour's cover, so the fraction of white (cloud) pixels equals the cover.
- * Radius comes from [cloudDotRatio] (overlap-corrected), giving proportional cover up to a solid
- * fill at 100%. Dots are solid — anti-aliasing is the only soft edge, since a faded dot paints
- * fewer white pixels than its area and would break the proportion. Cover is interpolated between
- * hours so the screen thickens and thins smoothly rather than stepping at each column.
- */
-private fun DrawScope.halftone(g: Plot, cover: List<Double?>) {
-    val n = cover.size
-    if (n == 0) return
-    val f = FloatArray(n)
-    var last = 0f
-    for (i in 0 until n) {
-        cover[i]?.let { last = (it / 100.0).toFloat().coerceIn(0f, 1f) }
-        f[i] = last
-    }
-    val span = (g.right - g.left).coerceAtLeast(1f)
-    fun coverAt(x: Float): Float {
-        if (n == 1) return f[0]
-        val t = ((x - g.left) / span).coerceIn(0f, 1f) * (n - 1)
-        val i0 = t.toInt().coerceIn(0, n - 1)
-        val i1 = (i0 + 1).coerceAtMost(n - 1)
-        return f[i0] + (f[i1] - f[i0]) * (t - i0)
-    }
-    val s = 2.4.dp.toPx()
-    val rowH = s * 0.8660254f                     // hex packing row pitch, √3/2 · s
-    val dot = Color(CloudRamp.CLOUD)
-    var row = 0
-    var y = rowH * 0.5f
-    while (y < size.height + rowH) {
-        var x = g.left + if (row % 2 == 0) 0f else s * 0.5f
-        while (x <= g.right) {
-            val c = coverAt(x)
-            if (c > 0.01f) drawCircle(dot, radius = CloudRamp.dotRatio(c) * s, center = Offset(x, y))
-            x += s
-        }
-        y += rowH
-        row++
-    }
 }
 
 /**
@@ -725,15 +687,6 @@ private fun DrawScope.series(
             strokeWidth = width, pathEffect = if (dashed && !outside) dash else null,
         )
     }
-}
-
-internal fun fmtIn(v: Double): String =
-    (if (v >= 0.1) String.format("%.1f", v) else String.format("%.2f", v)) + "″"
-
-private fun nowClock(): String {
-    val now = java.time.LocalTime.now()
-    val h12 = (now.hour % 12).let { if (it == 0) 12 else it }
-    return "%d:%02d %s".format(h12, now.minute, if (now.hour < 12) "AM" else "PM")
 }
 
 private fun dayLabelOf(iso: String): String = try {

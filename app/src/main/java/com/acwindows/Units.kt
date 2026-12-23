@@ -1,6 +1,7 @@
 package com.acwindows
 
 import android.content.Context
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -57,3 +58,7 @@ enum class TempUnit(val key: String, val label: String, val suffix: String) {
         }
     }
 }
+
+/** Rain depth: "0.4″", or "0.04″" below a tenth. */
+fun fmtInches(inches: Double): String =
+    String.format(Locale.getDefault(), if (inches >= 0.1) "%.1f″" else "%.2f″", inches)

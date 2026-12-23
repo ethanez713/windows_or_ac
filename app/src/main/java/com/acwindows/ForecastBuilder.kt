@@ -1,5 +1,7 @@
 package com.acwindows
 
+import java.time.LocalTime
+
 /**
  * Builds a scored [Forecast] from hourly series. Open-Meteo supplies the rows; every other feed
  * only votes on the rain fields (see [median]).
@@ -36,6 +38,8 @@ object ForecastBuilder {
         val em = total % 60
         return if (stepMinutes % 60 == 0) fmtHourOf(eh) else fmtClockOf(eh, em)
     }
+
+    fun fmtClock(time: LocalTime): String = fmtClockOf(time.hour, time.minute)
 
     private fun fmtHourOf(h: Int): String {
         val ampm = if (h < 12) "AM" else "PM"

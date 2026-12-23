@@ -3,9 +3,8 @@ package com.acwindows
 /**
  * The clear-sky backdrop the cloud bar is painted on: cyan by day, near-black violet by
  * night, chosen per hour from `isDay` (the sky's colour is objective, not theme-dependent).
- * Cloud cover is NOT mixed into this — it is laid over the top as a halftone dot screen (see
- * `halftone` in Drawer.kt), so the strip reads as sky with clouds drawn on it, [CLOUD] being
- * the dots' white.
+ * Cloud cover is NOT mixed into this — it is laid over the top as a dot screen ([halftone]),
+ * so the strip reads as sky with clouds drawn on it, [CLOUD] being the dots' white.
  */
 object CloudRamp {
 
@@ -33,8 +32,7 @@ object CloudRamp {
      * cover 0 to 1 and linearly interpolated. A plain r = √(cover·cellArea/π) is exact only until
      * the dots start to overlap (~0.9) and then under-covers; these values correct the overlap
      * and reach a solid fill (dots merging) at 1.0. Validated by rasterisation: white-fraction
-     * error < ~1% throughout. Shared by both halftone renderers (the app drawer's DrawScope one
-     * and the widget panel's Canvas one) so the coverage curve can't drift between them.
+     * error < ~1% throughout.
      */
     private val COVER_Q = floatArrayOf(
         0.0000f, 0.1174f, 0.1658f, 0.2034f, 0.2347f, 0.2625f, 0.2876f, 0.3105f,
@@ -42,9 +40,46 @@ object CloudRamp {
         0.4697f, 0.4839f, 0.4981f, 0.5175f, 0.5690f,
     )
 
-    fun dotRatio(cover: Float): Float {
+    internal fun dotRatio(cover: Float): Float {
         val t = cover.coerceIn(0f, 1f) * 20f
         val i = t.toInt().coerceIn(0, 19)
         return COVER_Q[i] + (COVER_Q[i + 1] - COVER_Q[i]) * (t - i)
     }
+
+    /**
+     * Cloud cover as a halftone: a hex grid of solid dots whose AREA equals the cover under
+     * them, up to a solid fill at 100%. Solid because a faded dot paints less white than its
+     * area and would break the proportion. Cover is interpolated between rows, so the screen
+     * thickens and thins smoothly; a missing reading holds the last one.
+     */
+    fun halftone(
+        left: Float, top: Float, right: Float, bottom: Float, spacing: Float, coverPct: List<Double?>,
+        dot: (x: Float, y: Float, radius: Float) -> Unit,
+    ) {
+        if (coverPct.isEmpty()) return
+        var last = 0f
+        val cover = coverPct.map { pct -> pct?.let { last = (it / 100.0).toFloat().coerceIn(0f, 1f) }; last }
+        fun coverAt(x: Float): Float {
+            val t = ((x - left) / (right - left).coerceAtLeast(1f)).coerceIn(0f, 1f) * cover.lastIndex
+            val i = t.toInt()
+            val next = cover[(i + 1).coerceAtMost(cover.lastIndex)]
+            return cover[i] + (next - cover[i]) * (t - i)
+        }
+        val rowPitch = spacing * HEX_ROW_PITCH
+        var row = 0
+        var y = top + rowPitch / 2
+        while (y < bottom + rowPitch) {
+            var x = left + if (row % 2 == 0) 0f else spacing / 2
+            while (x <= right) {
+                val c = coverAt(x)
+                if (c > 0.01f) dot(x, y, dotRatio(c) * spacing)
+                x += spacing
+            }
+            y += rowPitch
+            row++
+        }
+    }
+
+    /** √3/2: how far apart hex-packed rows sit, relative to the dots in a row. */
+    private const val HEX_ROW_PITCH = 0.8660254f
 }

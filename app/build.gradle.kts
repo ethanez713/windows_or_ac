@@ -39,6 +39,11 @@ android {
     composeOptions {
         kotlinCompilerExtensionVersion = "1.5.14"
     }
+    // Fixtures the JVM and the on-device widget tests both draw from.
+    sourceSets {
+        getByName("test").java.srcDir("src/sharedTest/java")
+        getByName("androidTest").java.srcDir("src/sharedTest/java")
+    }
     // Robolectric needs the merged resources/assets/manifest to inflate layouts and load
     // fonts/drawables — without this the widget render tests see no resources.
     testOptions {
@@ -65,8 +70,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.2")
 
-    // JVM unit tests for the pure logic (Score / Decision / ForecastBuilder) — they have
-    // no Android dependencies, so they run on plain JUnit. `./gradlew test`.
+    // JVM unit tests: `./gradlew testDebugUnitTest`.
     testImplementation("junit:junit:4.13.2")
     // Robolectric runs the widget bitmap renderers on the JVM with a real (native-graphics)
     // Canvas + resources, so a render that crashes or comes out blank fails `./gradlew test`
