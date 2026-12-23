@@ -147,7 +147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val cfg = AppConfig.loadResolved(app, Locations.byId(app, id))
                 if (id == Locations.CURRENT_ID) _locations.value = Locations.load(app)
                 WeatherRepository.fetchAppStateProgressive(cfg, ResponseCache(app)) { partial ->
-                    val empty = partial.consensus.confidence == "none" && partial.forecast.points.isEmpty()
+                    val empty = partial.consensus.confidence == Confidence.NONE && partial.forecast.points.isEmpty()
                     if (!empty) slot(id) {
                         // Keep refreshing=true across partials: an early partial may carry current
                         // conditions but no hourly forecast yet, and the UI shows skeleton chips
@@ -164,7 +164,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     onSuccess = { newState ->
                         // Don't clobber good data with an empty result (all sources failed but no
                         // exception) — keep the last state and surface a soft notice instead.
-                        val empty = newState.consensus.confidence == "none" && newState.forecast.points.isEmpty()
+                        val empty = newState.consensus.confidence == Confidence.NONE && newState.forecast.points.isEmpty()
                         if (empty && cur.state != null) {
                             cur.copy(loading = false, refreshing = false, error = "Refresh failed — showing last data")
                         } else {

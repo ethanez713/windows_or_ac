@@ -112,7 +112,7 @@ class RefreshWorker(appContext: Context, params: WorkerParameters) :
         ): Boolean {
             val con = result.consensus
             val fc = result.forecast
-            if (con.confidence == "none" && fc.points.isEmpty()) return false
+            if (con.confidence == Confidence.NONE && fc.points.isEmpty()) return false
 
             // The hourly feeds are slower than the reading sources, so early frames — and a run
             // whose feeds miss the deadline — arrive with no forecast. The cached series stays

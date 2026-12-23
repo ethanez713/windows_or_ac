@@ -127,11 +127,11 @@ private fun LocationChip(
     content = content,
 )
 
-private fun confidenceColor(confidence: String): Color = when (confidence) {
-    "high" -> OpenGreen
-    "degraded" -> AcBlue
-    "conflict" -> UnknownRed
-    else -> ClosedSlate
+private fun confidenceColor(confidence: Confidence): Color = when (confidence) {
+    Confidence.HIGH -> OpenGreen
+    Confidence.DEGRADED -> AcBlue
+    Confidence.CONFLICT -> UnknownRed
+    Confidence.NONE -> ClosedSlate
 }
 
 private data class SourceMeta(val name: String, val url: String?)
@@ -205,7 +205,7 @@ internal fun SourceDetailDialog(sources: List<SourceReading>, consensus: Consens
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "Consensus: ${consensus.confidence}" +
+                    "Consensus: ${consensus.confidence.name.lowercase()}" +
                         (if (consensus.tempSpreadF > 0) " · temp spread ${consensus.tempSpreadF.roundToInt()}°F" else ""),
                     fontSize = 11.sp, color = onVar,
                 )

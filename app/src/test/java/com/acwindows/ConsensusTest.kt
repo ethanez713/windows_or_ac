@@ -30,15 +30,20 @@ class ConsensusTest {
     }
 
     @Test fun confidenceFollowsTheSpread() {
-        assertEquals("high", merge(src("a", 70.0), src("b", 77.0)).confidence)
-        assertEquals("conflict", merge(src("a", 70.0), src("b", 79.0)).confidence)
-        assertEquals("degraded", merge(src("a", 70.0)).confidence)
-        assertEquals("none", merge(src("a", ok = false)).confidence)
+        assertEquals(Confidence.HIGH, merge(src("a", 70.0), src("b", 77.0)).confidence)
+        assertEquals(Confidence.CONFLICT, merge(src("a", 70.0), src("b", 79.0)).confidence)
+        assertEquals(Confidence.DEGRADED, merge(src("a", 70.0)).confidence)
+        assertEquals(Confidence.NONE, merge(src("a", ok = false)).confidence)
         assertNull(merge(src("a", ok = false)).tempF)
     }
 
     @Test fun anEvenSplitAveragesInsteadOfTakingTheLowerSource() {
         assertEquals(110, merge(src("open-meteo", aqi = 60), src("airnow", aqi = 160)).aqi)
         assertEquals(71.0, merge(src("a", 60.0), src("b", 70.0), src("c", 72.0), src("d", 90.0)).tempF!!, 0.0)
+    }
+
+    @Test fun anAirQualityMonitorDoesNotVouchForTheTemperature() {
+        assertEquals(Confidence.DEGRADED, merge(src("a", 70.0), src("airnow", aqi = 40)).confidence)
+        assertEquals(Confidence.NONE, merge(src("airnow", aqi = 40)).confidence)
     }
 }

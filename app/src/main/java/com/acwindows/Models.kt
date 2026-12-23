@@ -71,6 +71,9 @@ data class ForecastRow(
     val cloudPct: Double? = null,
 )
 
+/** How far the temperature can be trusted: nobody, one source, sources that disagree, or sources that agree. */
+enum class Confidence { NONE, DEGRADED, CONFLICT, HIGH }
+
 /** The current conditions, merged across sources. */
 data class Consensus(
     val tempF: Double? = null,
@@ -78,7 +81,7 @@ data class Consensus(
     val humidityPct: Double? = null,
     val windMph: Double? = null,
     val aqi: Int? = null,
-    val confidence: String = "none",   // high | degraded | conflict | none
+    val confidence: Confidence = Confidence.NONE,
     val tempSpreadF: Double = 0.0,
     val sourcesOk: List<String> = emptyList(),
     val sourcesFailed: List<String> = emptyList(),

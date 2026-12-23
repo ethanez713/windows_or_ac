@@ -27,10 +27,10 @@ internal fun consensusOf(readings: List<SourceReading>, weights: Map<String, Dou
         windMph = median { it.windMph },
         aqi = median { it.aqi?.toDouble() }?.roundToInt(),
         confidence = when {
-            voting.isEmpty() -> "none"
-            voting.size == 1 -> "degraded"
-            spread > TOLERANCE_F -> "conflict"
-            else -> "high"
+            temps.isEmpty() -> Confidence.NONE
+            temps.size == 1 -> Confidence.DEGRADED
+            spread > TOLERANCE_F -> Confidence.CONFLICT
+            else -> Confidence.HIGH
         },
         tempSpreadF = spread,
         sourcesOk = ok.map { it.source },
