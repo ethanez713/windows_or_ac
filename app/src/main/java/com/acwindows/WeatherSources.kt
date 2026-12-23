@@ -1,7 +1,6 @@
 package com.acwindows
 
 import android.util.Log
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -68,11 +67,9 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
 
     private fun airNow(key: String) = reading("airnow") {
         ProviderJson.airNowReading(
-            JSONArray(
-                get(
-                    "https://www.airnowapi.org/aq/observation/latLong/current/?format=application/json" +
-                        "&latitude=${cfg.lat}&longitude=${cfg.lon}&distance=50&API_KEY=${encode(key)}",
-                ),
+            get(
+                "https://www.airnowapi.org/aq/observation/current/ziplatlong/?format=application/json" +
+                    "&latitude=${cfg.lat}&longitude=${cfg.lon}&API_KEY=${encode(key)}",
             ),
         )
     }

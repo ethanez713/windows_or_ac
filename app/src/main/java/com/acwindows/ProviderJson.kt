@@ -2,6 +2,7 @@ package com.acwindows
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.json.JSONTokener
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -168,9 +169,13 @@ internal object ProviderJson {
 
     // ---- AirNow
 
-    /** The overall AQI is the worst of the per-pollutant ones. */
-    fun airNowReading(observations: JSONArray): SourceReading {
-        val worst = observations.objects().mapNotNull { it.dbl("AQI")?.roundToInt() }.filter { it >= 0 }.maxOrNull()
+    /**
+     * One record per pollutant; the overall AQI is the worst of them. With no monitor in range
+     * the body is a `WebServiceError` object instead of an array.
+     */
+    fun airNowReading(body: String): SourceReading {
+        val observations = JSONTokener(body).nextValue() as? JSONArray ?: throw NoDataException("no monitor in range")
+        val worst = observations.objects().mapNotNull { it.dbl("nowcastAQI")?.roundToInt() }.filter { it >= 0 }.maxOrNull()
             ?: throw NoDataException("no AQI in range")
         return SourceReading(source = "airnow", aqi = worst)
     }

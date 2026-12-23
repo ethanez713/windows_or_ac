@@ -1,6 +1,5 @@
 package com.acwindows
 
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -97,8 +96,13 @@ class ProviderJsonTest {
     }
 
     @Test fun airNowTakesTheWorstPollutantAndFailsWithNone() {
-        assertEquals(112, ProviderJson.airNowReading(JSONArray("""[{"AQI":40},{"AQI":112},{"AQI":-1}]""")).aqi)
-        assertThrows(NoDataException::class.java) { ProviderJson.airNowReading(JSONArray("""[{"AQI":-1}]""")) }
+        val body = """[{"parameterName":"PM2.5","nowcastAQI":40},{"parameterName":"OZONE","nowcastAQI":112},
+            {"parameterName":"PM10","nowcastAQI":null}]"""
+        assertEquals(112, ProviderJson.airNowReading(body).aqi)
+        assertThrows(NoDataException::class.java) { ProviderJson.airNowReading("""[{"nowcastAQI":-1}]""") }
+        assertThrows(NoDataException::class.java) {
+            ProviderJson.airNowReading("""{"WebServiceError":[{"Message":"No observations within 50 miles"}]}""")
+        }
     }
 
     @Test fun openMeteoRowsJoinAqiByHourAndLeaveMissingColumnsNull() {
