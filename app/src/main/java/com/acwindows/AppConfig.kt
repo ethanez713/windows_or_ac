@@ -24,7 +24,7 @@ enum class DayViewMode { TODAY, NOW }
 data class AppConfig(
     val lat: Double,
     val lon: Double,
-    val userAgent: String,
+    val userAgent: String = USER_AGENT,
     val comfort: Comfort,
     val secrets: Secrets = Secrets(),     // user-pasted provider API keys (see SecretsStore)
     val sourceWeights: Map<String, Double> = emptyMap(),  // per-source trust weight (default 1.0)
@@ -54,9 +54,11 @@ data class AppConfig(
         // Every source the consensus can see — keyless first, then the optional keyed ones.
         // Used for the per-source trust weights (weighted-median consensus).
         val KNOWN_SOURCES = listOf("open-meteo", "nws", "metno", "tomorrowio", "pirateweather", "airnow")
-        const val DEFAULT_LAT = 40.7128            // your latitude (look it up at latlong.net)
-        const val DEFAULT_LON = -74.0060           // your longitude
-        const val DEFAULT_UA = "ac-widget/0.1 (your-email@example.com)" // NWS asks for a contact
+        // New York City, shown until a location is set.
+        const val DEFAULT_LAT = 40.7128
+        const val DEFAULT_LON = -74.0060
+        /** met.no answers 403 to a user agent carrying an example.com contact, so this has none. */
+        const val USER_AGENT = "ac-windows/0.1"
         // Comfort / decision setpoints seeded on first run:
         const val DEFAULT_MAX_TEMP_F = 78.0        // don't let the house get warmer than this
         const val DEFAULT_OPEN_SCORE_MIN = 60.0    // open windows when the score is ≥ this (0-100)
@@ -71,7 +73,6 @@ data class AppConfig(
             return AppConfig(
                 lat = loc.lat,
                 lon = loc.lon,
-                userAgent = p.getString("ua", null) ?: DEFAULT_UA,
                 comfort = Comfort(
                     tempIdealF = p.getString("tempIdealF", null)?.toDoubleOrNull() ?: base.tempIdealF,
                     maxTempF = p.getString("maxTempF", null)?.toDoubleOrNull() ?: DEFAULT_MAX_TEMP_F,
