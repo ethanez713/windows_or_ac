@@ -1,7 +1,7 @@
 package com.acwindows
 
 /**
- * The AQI colour ramp (docs/ux-redesign.md §0.2): a continuous gradient across the hour
+ * The AQI colour ramp: a continuous gradient across the hour
  * axis rather than banded columns, so a day that drifts from 40 to 90 reads as a drift
  * instead of a step. Interpolated in plain sRGB between adjacent breakpoints.
  */

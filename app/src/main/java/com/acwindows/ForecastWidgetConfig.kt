@@ -6,12 +6,10 @@ import android.content.Context
 enum class ForecastTheme { AUTO, LIGHT, DARK }
 
 /**
- * Per-widget-instance settings for the forecast widget (docs/ux-redesign.md §C.5). Several
- * can be placed at once showing different horizons, so every key carries the widget id it
- * belongs to. The key namespace is deliberately its own — the windows widget keeps its
- * settings, and the two must not read each other's.
+ * Settings of one placed widget. Several can be on screen at once showing different horizons
+ * or places, so every key carries the widget id it belongs to.
  *
- * Each of the four series is toggled on its own rather than picked from a preset ladder, so
+ * Each series is toggled on its own rather than picked from a preset ladder, so
  * the panel can be a thermometer, an air-quality strip, a rain chart, or any mix.
  */
 data class ForecastWidgetConfig(

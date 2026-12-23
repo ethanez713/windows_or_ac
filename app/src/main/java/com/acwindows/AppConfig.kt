@@ -9,7 +9,7 @@ import kotlin.math.abs
 /**
  * What today's card plots: the full day (hourly, same as every other card), or a
  * "now → end of day" view built from the 15-minute [AppState.nearTerm] series. Persisted
- * under the "dayViewMode" pref key as [DayViewMode.name] — see [AppConfig.saveDayViewMode].
+ * by [AppConfig.saveDayViewMode].
  */
 enum class DayViewMode { TODAY, NOW }
 

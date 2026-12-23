@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Widget metadata. updatePeriodMillis is 0 because the shared alarm tick + WorkManager
      drive refreshes, not the OS minimum. minWidth/minHeight follow the standard
-     "70*cells - 30" formula for the 4x2 frame §C.1 is authored against. -->
+     "70*cells - 30" formula for a 4x2 frame. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="110dp"

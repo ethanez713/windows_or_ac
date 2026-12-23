@@ -52,9 +52,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The expanded day's detail drawer (docs/ux-redesign.md §A.4): four blocks stacked on one
- * shared time axis, in place of the single chart that used to carry AQI, rain chance and
- * rain amount together on a left 0–100 axis and a right inches axis, identified by legend.
+ * The expanded day's detail drawer: four blocks stacked on one shared time axis.
  *
  * Each block gets the encoding its own quantity deserves — temperature and dew point share
  * a chart because they share a unit, air quality is a gradient strip because a single
@@ -374,7 +372,7 @@ private fun GradientBarBlock(
 
 /**
  * Rain gets its own chart and its own axis, because chance and intensity are two different
- * numbers and the old shared axis could only show one of them honestly.
+ * numbers and one axis can only show one of them.
  *
  * Height is the chance; WIDTH is the intensity. A tall thin column is likely drizzle, a
  * tall fat one a downpour — which is the distinction that decides whether an open window
@@ -521,7 +519,7 @@ private fun DrawScope.plot(n: Int) =
  * touched, so the day list still scrolls through the overlay.
  *
  * [onSel] is read at event time, not captured when the handler starts: `pointerInput`'s
- * block keeps the first lambda, and the default-open today card replaces its `sel` state
+ * block keeps the first lambda, and the default-open today card swaps in a new `sel` state
  * on the first data refresh (same [n], new list) — so the handler would keep writing to
  * the discarded state, looking dead until the drawer is disposed and recreated. Size is
  * a key too: the first layout of that card is often empty, and `pointerInput` does not

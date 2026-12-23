@@ -1,10 +1,6 @@
 package com.acwindows
 
 /**
- * Data containers shared by the fetch, score and render layers.
- */
-
-/**
  * Comfort target.
  *
  * Temperature scores 1 between [tempMinIdealF] and [tempIdealF], and 0 at or
@@ -103,7 +99,6 @@ data class ForecastPoint(
     val isDay: Boolean? = null,              // true sunrise→sunset, false overnight (for graph shading)
     val uvIndex: Double? = null,             // WHO UV index (all-sky, cloud-adjusted)
     val cloudPct: Double? = null,            // total cloud cover, %
-
     val breakdown: ScoreBreakdown? = null,   // per-factor detail for the app UI
 )
 
@@ -128,13 +123,8 @@ data class AppState(
     val forecast: Forecast,
     val sources: List<SourceReading> = emptyList(),   // per-source readings, for the sources detail page
     /**
-     * 15-minute-resolution look-ahead from now, covering the next ~24h; null when
-     * unavailable (fetch failed or hasn't landed yet). This is a SEPARATE series from
-     * [forecast], not a replacement for it or a splice into [Forecast.points] — the
-     * two have different resolutions (15 min vs 60 min) and different start times
-     * (now vs the top of the current hour), and mixing them into one list is exactly
-     * what this field exists to avoid. The hourly [forecast] remains the source of
-     * truth for anything spanning more than a day or two out.
+     * The next 24 hours in 15-minute steps, or null when that feed failed or hasn't landed.
+     * Kept apart from [forecast] because the two have different steps and starting points.
      */
     val nearTerm: Forecast? = null,
 )

@@ -16,7 +16,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * The forecast widget's single panel (docs/ux-redesign.md §C): one question — what will the
+ * The forecast widget's single panel: one question — what will the
  * weather do in the next N hours — answered by four readings layered into one chart.
  *
  * The layering is the whole design. At 186dp there is no room to stack four panels, so each
@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  */
 object ForecastPanel {
 
-    /** Chart geometry, in dp, from §C.1's content box. */
+    /** Chart geometry, in dp. */
     private const val HEADER_H = 40f
     private const val HEADER_GAP = 3f
     private const val PLOT_LEFT = 30f
@@ -62,7 +62,7 @@ object ForecastPanel {
      */
     private const val AXIS_H = 14f
 
-    /** A thunder chance worth outlining a column for, short of the user's alert threshold. */
+    /** A thunder chance worth outlining a column for, short of [THUNDER_ALERT_PCT]. */
     private const val MARGINAL_THUNDER = 15.0
 
     fun render(
@@ -112,7 +112,7 @@ object ForecastPanel {
     // ------------------------------------------------------------------ header
 
     /**
-     * §C.2's four factors. The hero temperature IS the temperature factor — stating it twice
+     * The header's four factors. The hero temperature IS the temperature factor — stating it twice
      * (once large, once in the factor line) wastes the panel's scarcest space on a number the
      * reader has already read.
      */
@@ -435,7 +435,7 @@ object ForecastPanel {
         context: Context, c: Canvas, s: Snapshot, idx: List<Int>, widget: ForecastWidgetConfig,
         g: Geom, d: Tokens.Data, chrome: Tokens.Chrome, dp: Float, cfg: AppConfig, ts: Float,
     ) {
-        // A 100%-chance column now fills the WHOLE plot height, so a wet spell is unmissable.
+        // A 100%-chance column fills the WHOLE plot height, so a wet spell is unmissable.
         // The fill is translucent so the temperature line (drawn on top) still reads through
         // a tall column.
         val colH = g.plotH
@@ -720,8 +720,7 @@ object ForecastPanel {
 
     /**
      * Each shown series' high and low, printed over the very hour they fall on, in the series'
-     * own colour and with no label — the AQI strip's peak/trough treatment, extended to temp
-     * and dew. Replaces the start-of-line TEMP/DEW tags.
+     * own colour and with no label.
      */
     private fun drawExtremes(
         context: Context, c: Canvas, idx: List<Int>, s: Snapshot, unit: TempUnit, g: Geom,
@@ -759,8 +758,6 @@ object ForecastPanel {
         context: Context, c: Canvas, s: Snapshot, idx: List<Int>, g: Geom, chrome: Tokens.Chrome,
         dp: Float, nowX: Float, nowMs: Long, ts: Float, axisTop: Float,
     ) {
-        // The time axis is set small — on a par with the score widget's hour ticks (8.5sp)
-        // rather than the old 11sp — so the clock and hour marks read as chart furniture.
         val axisText = 8.5f * dp * ts
         val baseline = axisTop + 9f * dp * ts
         val clockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

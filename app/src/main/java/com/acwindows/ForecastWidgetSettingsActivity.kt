@@ -23,7 +23,7 @@ import android.widget.Spinner
 import android.widget.TextView
 
 /**
- * Per-widget-instance settings for the forecast widget (docs/ux-redesign.md §C.5): horizon,
+ * Per-widget-instance settings for the forecast widget: horizon,
  * which series to draw, theme and text size, over a live preview. The preview renders through
  * [ForecastPanel] at the real 4x2 size, so it is the widget rather than a picture of one —
  * which is what makes each toggle a decision you can make by looking instead of by reading.

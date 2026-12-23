@@ -42,29 +42,11 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Placeholder chips shown while the first forecast is still loading, sized to land on
- * the real layout rather than near it: same 84dp/96dp gutters, same one-row 17dp open-window
- * flag strip, same 40dp sparkline, same stacked summary, and text rows that reserve the
- * real line box via [SkeletonTextChip]. A loaded collapsed [DayCard] measures 114dp
- * (10 + 17 + 53 + 2 + 22 + 10) and the header 48dp (10 + 28 + 10).
+ * Placeholder chips shown until the first forecast lands, laid out on [DayCard]'s own gutters
+ * and row heights so the real cards fill them instead of moving the list. The first card is
+ * drawn expanded, because today's opens by default.
  *
- * The FIRST card is drawn EXPANDED, because today's card opens by default — so the
- * placeholder has to reserve the open card's height or the list jumps the moment data
- * lands. Its extra chrome is the Values-mode layout appended below the collapsed body,
- * built from the same dp constants [DayCard]/[AbsoluteCharts] use: Spacer(14) + readout
- * line (a ~28dp themed line box) + Spacer(10) + 124dp temp chart + Spacer(12) + a 140dp
- * combined chart (the 124dp plot plus the 16dp [ICON_BAND] reserved below it for
- * [CombinedChart]'s precip-type icons) = 328dp. That puts the expanded skeleton at
- * 114 + 328 = 442dp (not reverified against a live device: no screenshots without being
- * asked).
- *
- * Two deliberate assumptions for both the collapsed body and that 442dp target, both
- * the common case: the day has an open-window flag (one row, 17dp) and no rain line in its summary
- * (a rain line would add another 28dp); the expanded readout also assumes one line.
- *
- * None of this dp scaffold grows with the app text-size setting (see [AcWindowsTheme]) —
- * that setting only scales `sp`, not `dp`. At 200% the skeleton's placeholder heights will
- * drift a bit from the real, now-taller cards; not worth chasing for a loading placeholder.
+ * The scaffold is in dp, so it does not follow the app text-size setting.
  */
 @Composable
 internal fun SkeletonForecast() {
@@ -83,17 +65,15 @@ internal fun SkeletonForecast() {
             }
         }
         repeat(5) { i ->
-            // Gutters copied from DayCard so the swap is a fill, not a re-layout.
-            val dateW = 84.dp
-            val summaryW = 96.dp
-            val barPad = 8.dp
+            val dateW = 64.dp
+            val summaryW = 104.dp
+            val barPad = 6.dp
             ElevatedCard(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.elevatedCardColors(containerColor = Skin.chrome.card),
             ) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    // The open-window flag strip. Most days carry a span boundary, so
-                    // reserving its 17dp one-row height is what keeps the card at a real card's height.
+                    // The open-window flag strip: most days carry at least one flag.
                     Row(Modifier.fillMaxWidth()) {
                         Spacer(Modifier.width(dateW))
                         Box(Modifier.weight(1f).padding(horizontal = barPad).height(17.dp)) {
@@ -108,17 +88,15 @@ internal fun SkeletonForecast() {
                         }
                         SkeletonChip(
                             chip,
-                            Modifier.weight(1f).padding(horizontal = barPad).height(40.dp),   // sparkline
+                            Modifier.weight(1f).padding(horizontal = barPad).height(34.dp),   // sparkline
                         )
-                        // Weather glyphs + high/low, stacked and end-aligned like
-                        // DaySummaryView (this column, not the sparkline, sets the row height).
                         Column(Modifier.width(summaryW), horizontalAlignment = Alignment.End) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SkeletonChip(chip, Modifier.size(22.dp))
-                                SkeletonChip(chip, Modifier.size(22.dp))
-                            }
+                            SkeletonTextChip(chip, width = 64.dp, fontSize = 18.sp, chipHeight = 16.dp)
                             Spacer(Modifier.height(3.dp))
-                            SkeletonTextChip(chip, width = 64.dp, fontSize = 15.sp, chipHeight = 16.dp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                SkeletonChip(chip, Modifier.size(20.dp))
+                                SkeletonChip(chip, Modifier.size(20.dp))
+                            }
                         }
                     }
                     Spacer(Modifier.height(2.dp))
@@ -127,15 +105,16 @@ internal fun SkeletonForecast() {
                         SkeletonChip(chip, Modifier.width(150.dp).height(14.dp))
                     }
 
-                    // First card = expanded today. Mirror AbsoluteCharts' exact dp scaffold
-                    // (see the doc comment) so data fills it instead of growing the list.
                     if (i == 0) {
-                        Spacer(Modifier.height(14.dp))
-                        SkeletonTextChip(chip, width = 240.dp, fontSize = 11.sp, chipHeight = 12.dp)  // readout
-                        Spacer(Modifier.height(10.dp))
-                        SkeletonChip(chip, Modifier.fillMaxWidth().height(124.dp))                   // temp chart
-                        Spacer(Modifier.height(12.dp))
-                        SkeletonChip(chip, Modifier.fillMaxWidth().height(140.dp))                   // combined chart (124 plot + 16 icon band)
+                        Spacer(Modifier.height(21.dp))
+                        SkeletonTextChip(chip, width = 240.dp, fontSize = 11.sp, chipHeight = 12.dp)   // readings
+                        Spacer(Modifier.height(8.dp))
+                        SkeletonChip(chip, Modifier.fillMaxWidth().height(104.dp))   // temperature and dew point
+                        Spacer(Modifier.height(4.dp))
+                        SkeletonChip(chip, Modifier.fillMaxWidth().height(27.dp))    // AQI, UV and cloud strips
+                        Spacer(Modifier.height(4.dp))
+                        SkeletonChip(chip, Modifier.fillMaxWidth().height(64.dp))    // rain
+                        Spacer(Modifier.height(14.dp))                               // time axis
                     }
                 }
             }
@@ -144,12 +123,8 @@ internal fun SkeletonForecast() {
 }
 
 /**
- * A chip standing in for a line of text. The invisible glyph behind it reserves exactly
- * the line box the real Text occupies, so the skeleton inherits the app's text metrics
- * instead of hardcoding them — worth doing because that box is 28dp here whatever the
- * font size (lineHeight comes from the theme, not from fontSize), which is what made the
- * hand-sized chips come up ~8dp short per text row. The chip itself is drawn at roughly
- * the glyphs' ink height and centred, landing where the real text's ink lands.
+ * A chip standing in for a line of text. The invisible glyph behind it reserves the line box
+ * the real Text occupies, which comes from the theme's line height and not from [fontSize].
  */
 @Composable
 private fun SkeletonTextChip(color: Color, width: Dp, fontSize: TextUnit, chipHeight: Dp) {
@@ -164,24 +139,17 @@ private fun SkeletonChip(color: Color, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(8.dp)).background(color))
 }
 
-// stepMinutes defaults to 60 (the hourly case) so every existing call site that doesn't
-// know about the now-view still compiles unchanged.
 internal data class DayForecast(val date: String, val points: List<ForecastPoint>, val stepMinutes: Int = 60)
 
-// DayViewMode (AppConfig.kt) isn't Parcelable, so rememberSaveable needs an explicit
-// Saver — round-trip it through its enum name, same trick as everywhere else in Android
-// that saves an enum across a config change.
 private val DayViewModeSaver = Saver<DayViewMode, String>(
     save = { it.name },
     restore = { DayViewMode.valueOf(it) },
 )
 
 /**
- * Today's now-view series: from the current moment to the end of the local day, built
- * from the highest-resolution data available (see the GOAL doc for the priority order).
- * [todayHourly] is today's ordinary hourly [DayForecast] — used both as the fallback
- * source and as the final fallback value, so a now-view card is never left with nothing
- * to draw (e.g. the last hourly row of the day, right before midnight).
+ * Today from the current moment on: the 15-minute rows when there are any, otherwise the
+ * hours of [todayHourly] still ahead, otherwise all of it, so the card always has something
+ * to draw.
  */
 private fun nowSeriesFor(state: AppState, todayHourly: DayForecast): DayForecast {
     val date = todayHourly.date
@@ -223,14 +191,8 @@ internal fun ForecastScreen(
     // crosses midnight is one continuous span — its boundary flags land on the real
     // start/end day, never split at midnight.
     val spans = remember(state, threshold) { openSpansTimes(state.forecast.points, threshold) }
-    // Which card is expanded. The default is today (falling back to the first day),
-    // computed synchronously so the very first frame with data already draws today open —
-    // seeding it from a post-composition LaunchedEffect made the card render collapsed for
-    // one frame and then expand, a visible jump. `userPicked` records that the user has
-    // taken over; until then we show the default. A real pick can be null (they collapsed
-    // the open card), so a separate flag — not a nullable sentinel — is what distinguishes
-    // "user chose nothing open" from "untouched". Both are saveable, so a config change
-    // keeps the user's choice.
+    // Computed synchronously so the first frame with data already draws today open. A pick can
+    // be null (the user collapsed the open card), so a separate flag records that they chose.
     val todayDate = remember(updatedAtMs) { LocalDate.now().toString() }
     val defaultExpanded = remember(days) {
         if (days.isEmpty()) null else (days.firstOrNull { it.date == todayDate } ?: days.first()).date
@@ -240,26 +202,19 @@ internal fun ForecastScreen(
     val expanded = if (userPicked) userPick else defaultExpanded
     var showSources by rememberSaveable { mutableStateOf(false) }
 
-    // Today's card only: whole-day (hourly, like every other card) vs. now-to-EOD. Seeded
-    // from the persisted default and re-persisted on every toggle — see AppConfig.DayViewMode.
     var viewMode by rememberSaveable(stateSaver = DayViewModeSaver) { mutableStateOf(cfg.dayViewMode) }
     val onToggleView: () -> Unit = {
         viewMode = if (viewMode == DayViewMode.NOW) DayViewMode.TODAY else DayViewMode.NOW
         AppConfig.saveDayViewMode(context, viewMode)
     }
     val todayHourly = remember(days, todayDate) { days.firstOrNull { it.date == todayDate } }
-    // The now-view series is a SEPARATE series from the hourly one (see AppState.nearTerm's
-    // doc comment) — only swapped into the displayed list for today's card, never spliced
-    // into `days` itself, so every other day keeps reading the plain hourly data.
     val nowDay = remember(state, viewMode, todayHourly) {
         if (viewMode == DayViewMode.NOW && todayHourly != null) nowSeriesFor(state, todayHourly) else null
     }
     val displayDays = remember(days, nowDay) {
         if (nowDay == null) days else days.map { if (it.date == nowDay.date) nowDay else it }
     }
-    // Spans for the now-view series are computed over THAT series, not the hourly one —
-    // otherwise a flag time from the hourly spans wouldn't exist in the now-view's rows
-    // and would just silently fail to draw (or land on the wrong row).
+    // Over that series, not the hourly one: a flag has to name a row that exists in it.
     val nowSpans = remember(nowDay, threshold) { nowDay?.let { openSpansTimes(it.points, threshold) } ?: emptyList() }
 
     if (days.isEmpty()) {

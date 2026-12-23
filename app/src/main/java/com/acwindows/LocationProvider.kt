@@ -38,7 +38,7 @@ object LocationProvider {
     private const val RECENT_FIX_MS = 15 * 60_000L
 
     /**
-     * What ConfigActivity requests. FINE (precise) first with COARSE alongside so the
+     * FINE (precise) first with COARSE alongside so the
      * Android 12+ permission dialog shows the Precise/Approximate toggle; if the user
      * grants only Approximate we still work at city level.
      */

@@ -20,7 +20,7 @@
         android:layout_height="match_parent"
         android:layout_margin="10dp"
         android:scaleType="fitCenter"
-        android:contentDescription="Weather for the next 24 hours" />
+        android:contentDescription="Weather for the hours ahead" />
 
     <TextView
         android:id="@+id/forecast_empty"
@@ -32,7 +32,7 @@
         android:visibility="gone"
         android:text="Loading…" />
 
-    <!-- 13dp glyph in a 28dp target, inset into the card padding (§C.4). The icon itself
+    <!-- 13dp glyph in a 28dp target, inset into the card padding. The icon itself
          is drawn into the panel bitmap; this is only the tap area. An ImageView with no
          source rather than a bare View: RemoteViews refuses to inflate android.view.View
          ("Class not allowed to be inflated"), which fails the whole widget. -->

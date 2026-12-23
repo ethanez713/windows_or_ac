@@ -81,8 +81,7 @@ private fun schemeOf(c: Tokens.Chrome, d: Tokens.Data, dark: Boolean) =
  * font scale rather than threaded through every `fontSize` call site — it rides on top of
  * the system's own accessibility font scale (multiplied, not replaced) and only touches
  * `sp`, so `dp` layout is unaffected. That does mean fixed-`Dp` chart heights and
- * [SkeletonForecast]'s hand-measured scaffold don't grow with it — see that composable's
- * doc comment.
+ * [SkeletonForecast]'s hand-measured scaffold don't grow with it.
  */
 @Composable
 fun AcWindowsTheme(
@@ -102,8 +101,8 @@ fun AcWindowsTheme(
     }
 }
 
-// Source-confidence colours. These name a STATUS, not a data series, so §0.1 doesn't
-// govern them — see confidenceColor in MainActivity.
+// Source-confidence colours. These name a STATUS, not a data series, so they sit outside
+// [Tokens.Data] (see confidenceColor).
 val OpenGreen = Color(0xFF34D399)
 val AcBlue = Color(0xFF60A5FA)
 val ClosedSlate = Color(0xFF64748B)

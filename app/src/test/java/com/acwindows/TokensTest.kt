@@ -6,7 +6,7 @@ import org.junit.Test
 
 /**
  * The design system's own rule, asserted rather than eyeballed: every mark has to clear
- * 3:1 against the card it is drawn on, in both themes (docs/ux-redesign.md §0.1). This is
+ * 3:1 against the card it is drawn on, in both themes. This is
  * what stops a future palette edit from quietly reintroducing an unreadable series.
  */
 class TokensTest {

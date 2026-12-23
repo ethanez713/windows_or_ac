@@ -8,7 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.res.ResourcesCompat
 
 /**
- * The three type families of the design system (docs/ux-redesign.md §0.4).
+ * The three type families of the design system.
  *
  * The split is a rule, not a preference: [Heading] is for headings only, [Ui] for labels and
  * row text at 12sp and up, and [Mono] for *every* number, time and axis label. Mono is the

@@ -15,9 +15,8 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Score bars for one day. Bars use the full canvas height (the open-window flags now
- * live in their own strip ABOVE — see [OpenWindowFlags] — so they no longer steal bar
- * height).
+ * Score bars for one day, using the full canvas height: the open-window flags have their own
+ * strip above ([OpenWindowFlags]).
  */
 @Composable
 internal fun DaySparkline(

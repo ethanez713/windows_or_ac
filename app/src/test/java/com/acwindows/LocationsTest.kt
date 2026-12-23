@@ -42,7 +42,7 @@ class LocationsTest {
         assertEquals(41.9, fixed.lat, 0.0)
         assertEquals("Rome, Lazio", fixed.label)
         assertEquals(fixed.id, Locations.selected(ctx).id)
-        // The current entry's fallback fix is the old saved pair too.
+        // The current entry's fallback fix is the saved pair too.
         assertEquals(41.9, list.single { it.isCurrent }.lat, 0.0)
         assertFalse(prefs.contains("lat") || prefs.contains("useDeviceLocation") || prefs.contains("snapshot"))
         assertEquals("{\"cached\":1}", prefs.getString(WidgetCache.keyFor(fixed.id), null))

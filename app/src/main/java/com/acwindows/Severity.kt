@@ -92,14 +92,13 @@ fun badConditions(c: Comfort, points: List<ForecastPoint>, threshold: Double): L
         .values.map { hours -> hours.maxBy { it.severity } }
         .sortedByDescending { it.severity }
 
-/**
- * Which weather glyph an hour earns, derived from the numbers rather than read off a
- * per-day forecast code. Deriving it is what guarantees the icon can never contradict the
- * rain percentage printed beside it, which a daily code routinely does.
- */
 /** A thunder chance at or above this gets the storm treatment on every surface. */
 const val THUNDER_ALERT_PCT = 50.0
 
+/**
+ * The weather glyph an hour earns, derived from its rain and thunder chances rather than a
+ * provider's per-day code, so the icon can never contradict the percentage printed beside it.
+ */
 enum class WxRank { CLEAR, PARTLY, CLOUDY, RAIN, THUNDER }
 
 fun wxRank(precipProb: Double?, thunderProb: Double?): WxRank {

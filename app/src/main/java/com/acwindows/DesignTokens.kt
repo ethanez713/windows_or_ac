@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.res.Configuration
 
 /**
- * The design system's colour and geometry tokens (docs/ux-redesign.md §0.1–§0.3), for both
+ * The design system's colour tokens, for both
  * the Compose screens and the widget canvases. Everything is an ARGB `Int` because the
  * widgets draw with [android.graphics.Paint]; Compose call sites wrap with `Color(token)`.
  *
- * The split between [Data] and [Chrome] is load-bearing. Chrome is the theme and may be
+ * docs/DESIGN.md has the rules behind them. The split between [Data] and [Chrome] is load-bearing. Chrome is the theme and may be
  * restyled freely. Data colours carry meanings the reader already knows — this hue is the
  * dew point, that one is rain — so they are NOT theme accents and must never be swapped for
  * one. Only their lightness step changes between light and dark, which is why the light
@@ -17,7 +17,7 @@ import android.content.res.Configuration
  */
 object Tokens {
 
-    /** Series hues (§0.1). One value per theme; the *meaning* never changes. */
+    /** Series hues. One value per theme; the *meaning* never changes. */
     class Data(
         val temp: Int,
         val dew: Int,
@@ -49,7 +49,7 @@ object Tokens {
         val rainDrop: Int,
     )
 
-    /** Everything that isn't data (§0.3). This *is* the theme. */
+    /** Everything that isn't data. This *is* the theme. */
     class Chrome(
         val card: Int,
         val ground: Int,
@@ -59,7 +59,7 @@ object Tokens {
         val muted: Int,
         val faint: Int,
         val hairline: Int,
-        /** Marker band behind the limiting factor in the forecast header (§C.2). */
+        /** Marker band behind the limiting factor in the forecast header. */
         val marker: Int,
         /**
          * The day/night band fill, and which half wears it. A small ink lift that must lift
@@ -186,9 +186,8 @@ object Tokens {
     }
 
     /**
-     * Width in dp of a rain mark for an hour's rate (inches that hour). The
-     * widget's rain column and the app's both size from this, so one rate reads at one width. Absolute in/hr
-     * thresholds, stepped wide enough to tell apart.
+     * Width in dp of a rain mark, shared by the widget and the app so one rate reads at one
+     * width. Absolute thresholds, stepped wide enough to tell apart.
      */
     fun rainMarkDp(inchesPerHour: Double): Float = when {
         inchesPerHour >= 0.3 -> 9f
@@ -197,7 +196,7 @@ object Tokens {
         else -> 1f
     }
 
-    /** Every graphical mark must clear this against its own card ground (§0.1). */
+    /** Every graphical mark must clear this against its own card ground. */
     const val MIN_MARK_CONTRAST = 3.0
 
     fun argb(a: Int, r: Int, g: Int, b: Int): Int =
@@ -245,7 +244,7 @@ object Tokens {
         return argb(255, fromLinear(r), fromLinear(g), fromLinear(b))
     }
 
-    /** Plain per-channel sRGB mix — what the AQI ramp interpolates in (§0.2). */
+    /** Plain per-channel sRGB mix — what the AQI ramp interpolates in. */
     fun lerpSrgb(a: Int, b: Int, t: Float): Int = argb(
         Math.round(alpha(a) + (alpha(b) - alpha(a)) * t),
         Math.round(red(a) + (red(b) - red(a)) * t),
@@ -256,7 +255,7 @@ object Tokens {
     private fun relLuminance(c: Int): Double =
         0.2126 * toLinear(red(c)) + 0.7152 * toLinear(green(c)) + 0.0722 * toLinear(blue(c))
 
-    /** WCAG contrast ratio, for asserting §0.1's 3:1 floor in tests. */
+    /** WCAG contrast ratio, for asserting the 3:1 floor in tests. */
     fun contrastRatio(fg: Int, bg: Int): Double {
         val a = relLuminance(fg)
         val b = relLuminance(bg)

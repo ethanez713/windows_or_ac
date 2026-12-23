@@ -23,7 +23,7 @@ import androidx.work.workDataOf
 import java.util.concurrent.TimeUnit
 
 /**
- * The forecast widget (docs/ux-redesign.md §C): one panel answering "what will the weather do
+ * The forecast widget: one panel answering "what will the weather do
  * in the next N hours". Configuration is PER WIDGET INSTANCE ([ForecastWidgetConfig]) — several
  * can sit on one home screen at different horizons.
  *
@@ -220,7 +220,7 @@ class ForecastWidgetProvider : AppWidgetProvider() {
             mgr.updateAppWidget(id, buildViews(context, id, refreshing, sizeOf(mgr, id)))
         }
 
-        /** Current widget size in dp (portrait values), defaulting to §C.1's 4x2 frame. */
+        /** Current widget size in dp (portrait values), defaulting to a 4x2 frame. */
         private fun sizeOf(mgr: AppWidgetManager, id: Int): Pair<Int, Int> {
             val o = mgr.getAppWidgetOptions(id)
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0).takeIf { it > 0 } ?: 392
