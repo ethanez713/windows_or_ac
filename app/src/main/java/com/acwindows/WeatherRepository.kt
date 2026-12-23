@@ -1,48 +1,41 @@
 package com.acwindows
 
-import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+
+private const val APP_FORECAST_DAYS = 14
+
+/** The app's "now → end of day" view never needs more than a day of 15-minute rows. */
+private const val NEAR_TERM_HOURS = 24
+
+private typealias Feed = () -> List<ForecastRow>
 
 /** Fetches every source in parallel and assembles what the widget and the app draw from them. */
 object WeatherRepository {
 
-    /** Don't render until at least this many sources have answered (ok or failed). */
-    private const val MIN_SOURCES = 3
-
-    /**
-     * Once [MIN_SOURCES] have answered, wait at most this long for the stragglers
-     * before drawing with whatever's in. Until 3 have answered we keep waiting
-     * (bounded only by each fetch's own HTTP timeout).
-     */
-    private const val SOURCE_SOFT_DEADLINE_MS = 5_000L
-
-    private const val APP_FORECAST_DAYS = 14
-
-    /** The app's "now → end of day" view never needs more than a day of 15-minute rows. */
-    private const val NEAR_TERM_HOURS = 24
-
     /**
      * The widget's fetch: current readings plus the hourly forecast. [onUpdate] gets a fresh
-     * result on every arrival once [MIN_SOURCES] sources have answered.
+     * result as sources arrive; the return value is the last one.
      */
     suspend fun fetchProgressive(
         cfg: AppConfig, cache: ResponseCache, onUpdate: suspend (WeatherResult) -> Unit,
-    ): WeatherResult = coroutineScope {
+    ): WeatherResult {
         val hours = cfg.widgetForecastHours
         val sources = WeatherSources(cfg, cache)
-        val readingTasks = sources.readings().map { async(Dispatchers.IO) { it() } }
-        val primary = async(Dispatchers.IO) { sources.openMeteoHours(hours) }
-        val rain = rainFeeds(sources, hours, "&forecast_hours=$hours").map { async(Dispatchers.IO) { it() } }
-        driveProgressive(
-            readingTasks, rain + primary,
-            assemble = { readings, feeds ->
+        val readings = sources.readings()
+        val primary: Feed = { sources.openMeteoHours(hours) }
+        val rain = rainFeeds(sources, hours, "&forecast_hours=$hours")
+        return collectProgressively(
+            readings, rain + primary,
+            assemble = { answered, rows ->
                 WeatherResult(
-                    consensusOf(readings, cfg.sourceWeights, readingTasks.size),
-                    ForecastBuilder.build(rowsOf(feeds, primary), rain.map { rowsOf(feeds, it) }, cfg.comfort),
+                    consensusOf(answered, cfg.sourceWeights, readings.size),
+                    ForecastBuilder.build(rows[primary].orEmpty(), rain.mapNotNull { rows[it] }, cfg.comfort),
                 )
             },
             onUpdate = onUpdate,
@@ -55,23 +48,21 @@ object WeatherRepository {
      */
     suspend fun fetchAppStateProgressive(
         cfg: AppConfig, cache: ResponseCache, onUpdate: suspend (AppState) -> Unit,
-    ): AppState = coroutineScope {
+    ): AppState {
         val sources = WeatherSources(cfg, cache)
-        val readingTasks = sources.readings().map { async(Dispatchers.IO) { it() } }
-        val primary = async(Dispatchers.IO) { sources.openMeteoDays(APP_FORECAST_DAYS) }
+        val readings = sources.readings()
+        val primary: Feed = { sources.openMeteoDays(APP_FORECAST_DAYS) }
+        val nearTerm: Feed = { sources.openMeteoQuarterHours(NEAR_TERM_HOURS) }
         val rain = rainFeeds(sources, APP_FORECAST_DAYS * 24, "&forecast_days=$APP_FORECAST_DAYS")
-            .map { async(Dispatchers.IO) { it() } }
-        val nearTerm = async(Dispatchers.IO) { sources.openMeteoQuarterHours(NEAR_TERM_HOURS) }
-        driveProgressive(
-            readingTasks, rain + primary + nearTerm,
-            assemble = { readings, feeds ->
-                val quarterHours = rowsOf(feeds, nearTerm)
+        return collectProgressively(
+            readings, rain + primary + nearTerm,
+            assemble = { answered, rows ->
                 AppState(
-                    consensusOf(readings, cfg.sourceWeights, readingTasks.size),
-                    ForecastBuilder.build(rowsOf(feeds, primary), rain.map { rowsOf(feeds, it) }, cfg.comfort),
-                    readings.toList(),
-                    nearTerm = if (quarterHours.isEmpty()) null else
-                        ForecastBuilder.build(quarterHours, emptyList(), cfg.comfort, stepMinutes = 15),
+                    consensusOf(answered, cfg.sourceWeights, readings.size),
+                    ForecastBuilder.build(rows[primary].orEmpty(), rain.mapNotNull { rows[it] }, cfg.comfort),
+                    answered,
+                    nearTerm = rows[nearTerm]?.takeIf { it.isNotEmpty() }
+                        ?.let { ForecastBuilder.build(it, emptyList(), cfg.comfort, stepMinutes = 15) },
                 )
             },
             onUpdate = onUpdate,
@@ -79,70 +70,60 @@ object WeatherRepository {
     }
 
     /** The feeds that vote on rain beside Open-Meteo's own. Each covers as much of the span as it has. */
-    private fun rainFeeds(sources: WeatherSources, hours: Int, range: String): List<() -> List<ForecastRow>> =
-        listOfNotNull(
-            { sources.nwsRain(hours) }, { sources.metnoRain(hours) }, { sources.ecmwfRain(range) },
-            sources.tomorrowIoRain(),
-        )
+    private fun rainFeeds(sources: WeatherSources, hours: Int, range: String): List<Feed> = listOfNotNull(
+        { sources.nwsRain(hours) }, { sources.metnoRain(hours) }, { sources.ecmwfRain(range) },
+        sources.tomorrowIoRain(),
+    )
+}
 
-    @Suppress("UNCHECKED_CAST")
-    private fun rowsOf(feeds: Map<Deferred<*>, Any?>, key: Deferred<*>): List<ForecastRow> =
-        feeds[key] as? List<ForecastRow> ?: emptyList()
+/** Don't draw until at least this many sources have answered, ok or failed. */
+private const val MIN_SOURCES = 3
 
-    /**
-     * The shared progressive engine. Awaits [readingTasks] and [feeds] as they finish,
-     * accumulating each into [readings] / a per-feed value map, and calls [onUpdate]
-     * with a freshly [assemble]d result on every arrival once [MIN_SOURCES] sources
-     * have answered. Caps the wait at [SOURCE_SOFT_DEADLINE_MS] (measured from start)
-     * once that floor is met, then cancels any stragglers and returns the final result.
-     */
-    private suspend fun <R> driveProgressive(
-        readingTasks: List<Deferred<SourceReading>>,
-        feeds: List<Deferred<*>>,
-        assemble: (readings: List<SourceReading>, feeds: Map<Deferred<*>, Any?>) -> R,
-        onUpdate: suspend (R) -> Unit,
-    ): R {
-        val readings = ArrayList<SourceReading>(readingTasks.size)
-        val feedValues = HashMap<Deferred<*>, Any?>()
-        val readingSet = readingTasks.toHashSet()
-        val pending = HashSet<Deferred<*>>(readingTasks.size + feeds.size).apply {
-            addAll(readingTasks); addAll(feeds)
-        }
-        val startNs = System.nanoTime()
-        fun elapsedMs() = (System.nanoTime() - startNs) / 1_000_000
+/** How long the rest may take once [MIN_SOURCES] have answered. */
+private const val STRAGGLER_GRACE_MS = 5_000L
 
-        while (pending.isNotEmpty()) {
-            val haveEnough = readings.size >= MIN_SOURCES
-            if (haveEnough && elapsedMs() >= SOURCE_SOFT_DEADLINE_MS) break
-            // Wait indefinitely for the 3rd answer; once we have it, only for the deadline remainder.
-            val waitMs = if (haveEnough) SOURCE_SOFT_DEADLINE_MS - elapsedMs() else null
-            val done = awaitNext(pending, waitMs) { d, v ->
-                if (d in readingSet) readings.add(v as SourceReading) else feedValues[d] = v
-            } ?: break   // deadline hit while waiting on stragglers
-            pending.remove(done)
-            if (readings.size >= MIN_SOURCES) onUpdate(assemble(readings, feedValues))
-        }
-        pending.forEach { it.cancel() }
-        return assemble(readings, feedValues)
-    }
+/**
+ * Runs every fetch at once and calls [onUpdate] with a fresh result on each arrival, from the
+ * [MIN_SOURCES]th reading on. Whatever is still missing [graceMs] after that is left out of
+ * the returned result.
+ *
+ * The fetches block on network I/O and so can't be cancelled. They run in a scope of their
+ * own, because a child coroutine would hold the caller until its HTTP timeout; a straggler
+ * instead finishes in the background, where its body still lands in the response cache.
+ */
+internal suspend fun <R> collectProgressively(
+    readings: List<() -> SourceReading>,
+    feeds: List<() -> List<ForecastRow>>,
+    graceMs: Long = STRAGGLER_GRACE_MS,
+    assemble: (List<SourceReading>, Map<() -> List<ForecastRow>, List<ForecastRow>>) -> R,
+    onUpdate: suspend (R) -> Unit,
+): R {
+    val answered = mutableListOf<SourceReading>()
+    val rows = mutableMapOf<() -> List<ForecastRow>, List<ForecastRow>>()
+    fun result() = assemble(answered.toList(), rows.toMap())
 
-    /**
-     * Suspends until the next deferred in [pending] completes, hands its (deferred,
-     * value) to [capture], and returns that deferred. With [waitMs] non-null it gives
-     * up after that many ms (returning null); null means wait without a timeout.
-     */
-    private suspend fun awaitNext(
-        pending: Set<Deferred<*>>,
-        waitMs: Long?,
-        capture: (Deferred<*>, Any?) -> Unit,
-    ): Deferred<*>? {
-        suspend fun pick(): Deferred<*> = select {
-            pending.forEach { d -> d.onAwait { v -> capture(d, v); d } }
+    // Each fetch delivers its own bookkeeping step, so only this coroutine touches the results.
+    val arrivals = Channel<() -> Unit>(Channel.UNLIMITED)
+    val fetches = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    try {
+        readings.forEach { fetch -> fetches.launch { fetch().let { arrivals.send { answered += it } } } }
+        feeds.forEach { fetch -> fetches.launch { fetch().let { arrivals.send { rows[fetch] = it } } } }
+
+        var pending = readings.size + feeds.size
+        while (pending > 0 && answered.size < MIN_SOURCES) {
+            arrivals.receive()()
+            pending--
         }
-        return when {
-            waitMs == null -> pick()
-            waitMs <= 0L -> null
-            else -> withTimeoutOrNull(waitMs) { pick() }
+        withTimeoutOrNull(graceMs) {
+            onUpdate(result())
+            while (pending > 0) {
+                arrivals.receive()()
+                pending--
+                onUpdate(result())
+            }
         }
+        return result()
+    } finally {
+        fetches.cancel()
     }
 }
