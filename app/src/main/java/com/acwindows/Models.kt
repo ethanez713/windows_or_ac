@@ -29,9 +29,6 @@ data class Comfort(
     val aqiMax: Int = 150,                // air: unhealthy at/above
     val rainProbIdeal: Double = 20.0,     // rain: fine up to this % chance
     val rainProbMax: Double = 70.0,       // rain: likely at/above
-    // Forecast / scoring (see Score.kt and docs/METHODOLOGY.md).
-    val forecastHours: Int = 48,          // widget look-ahead
-    val appForecastDays: Int = 14,        // full-app look-ahead
     val openScoreMin: Double = 60.0,
 )
 
@@ -50,21 +47,17 @@ data class SourceReading(
     val tempF: Double? = null,
     val dewPointF: Double? = null,
     val humidityPct: Double? = null,
-    val apparentTempF: Double? = null,
-    val precipMm: Double? = null,
     val windMph: Double? = null,
     val aqi: Int? = null,
     val ok: Boolean = true,
     val error: String? = null,
 )
 
-/** Cross-source consensus that the decision engine consumes. */
+/** The current conditions, merged across sources. */
 data class Consensus(
     val tempF: Double? = null,
     val dewPointF: Double? = null,
     val humidityPct: Double? = null,
-    val apparentTempF: Double? = null,
-    val precipMm: Double? = null,
     val windMph: Double? = null,
     val aqi: Int? = null,
     val confidence: String = "none",   // high | degraded | conflict | none
@@ -73,15 +66,6 @@ data class Consensus(
     val sourcesFailed: List<String> = emptyList(),
     val sourcesAttempted: Int = 0,   // total sources kicked off (the X in the "N/X sources" count),
                                      // stable across progressive frames while ok/failed grow toward it
-)
-
-enum class Action { OPEN_WINDOWS, RUN_AC, KEEP_CLOSED, COMFORTABLE, UNKNOWN }
-
-data class Recommendation(
-    val action: Action,
-    val headline: String,
-    val summary: String,
-    val reasons: List<String>,
 )
 
 /** One scored hour of the look-ahead window. */
@@ -96,22 +80,15 @@ data class ForecastPoint(
     val thunderProb: Double? = null,         // % chance of thunder this hour, when a source supplies one
     val weatherCode: Int? = null,            // WMO weather code (for the summary icons)
     val isDay: Boolean? = null,              // true sunrise→sunset, false overnight (for graph shading)
-    val shortwaveWm2: Double? = null,
     val uvIndex: Double? = null,             // WHO UV index (all-sky, cloud-adjusted)
     val cloudPct: Double? = null,            // total cloud cover, %
 
-    val nwsTempF: Double? = null,
     val breakdown: ScoreBreakdown? = null,   // per-factor detail for the app UI
 )
 
-/** Next N hours of scores plus the best time to open up. */
+/** The scored look-ahead. */
 data class Forecast(
     val points: List<ForecastPoint> = emptyList(),
-    val bestStart: String? = null,
-    val bestEnd: String? = null,
-    val bestAvgScore: Double? = null,
-    val tempAgreement: String = "none",
-    val notes: List<String> = emptyList(),
     /**
      * Wall-clock span, in minutes, that each [ForecastPoint] covers — 60 for the
      * hourly series, 15 for [AppState.nearTerm]. Any code that turns a *count* of
@@ -124,30 +101,10 @@ data class Forecast(
 /** Everything one refresh produces: the now-consensus and the look-ahead. */
 data class WeatherResult(val consensus: Consensus, val forecast: Forecast)
 
-/**
- * Home / device state — indoor conditions and controllable equipment.
- *
- * SEAM FOR PHASE 2: today every field is null/unknown (weather-only). A future
- * Google Home thermostat source fills indoor temp + setpoint, and an attic-fan
- * source fills [atticFanOn]. See [DeviceSource]. The app already reserves a
- * "Home / Devices" UI slot that stays hidden while this is empty.
- */
-data class HomeState(
-    val indoorTempF: Double? = null,
-    val thermostatSetpointF: Double? = null,
-    val thermostatMode: String? = null,   // e.g. "heat" | "cool" | "off"
-    val atticFanOn: Boolean? = null,
-) {
-    val isEmpty: Boolean
-        get() = indoorTempF == null && thermostatSetpointF == null &&
-            thermostatMode == null && atticFanOn == null
-}
-
-/** Full app state: outdoor weather/forecast plus (future) home/device data. */
+/** Everything the app screen draws for one location. */
 data class AppState(
     val consensus: Consensus,
     val forecast: Forecast,
-    val home: HomeState = HomeState(),
     val sources: List<SourceReading> = emptyList(),   // per-source readings, for the sources detail page
     /**
      * 15-minute-resolution look-ahead from now, covering the next ~24h; null when

@@ -54,20 +54,17 @@ internal fun sampleSnapshot(): Snapshot {
         thunder.add(if (i == 11) 55.0 else 0.0)
         uv.add(if (hour in 6..19) Math.max(0.0, 9 * Math.sin((hour - 6) / 13.0 * Math.PI)) else 0.0)
         cloud.add((20 + (i * 13) % 80).toDouble())
-        val sc = Score.windowScore(Comfort(), tf, tf - 15, a, rain, null)
+        val sc = Score.windowScore(Comfort(), tf, tf - 15, a, rain)
         scores.add(sc)
         worst.add(if (sc >= 60) -1 else i % 4)
     }
     val firstMs = start.atZone(zone).toInstant().toEpochMilli()
     return Snapshot(
-        action = Action.OPEN_WINDOWS, headline = "Open the windows", summary = "Comfortable out",
-        tempF = temp[0], dewPointF = dew[0], aqi = aqi[0], nowScore = scores[0],
-        confidence = "high", sourcesOk = listOf("a", "b"), sourcesTotal = 2,
+        tempF = temp[0], dewPointF = dew[0], aqi = aqi[0],
         scores = scores, times = times, worst = worst, isDay = isDay,
         precipProb = precipProb, precipIn = precipIn,
         tempSeries = temp, dewSeries = dew, aqiSeries = aqi, thunderSeries = thunder,
         uvSeries = uv, cloudSeries = cloud,
-        bestStart = times[2], bestEnd = times[5], note = "",
         updatedAtMs = firstMs, firstHourMs = firstMs,
     )
 }

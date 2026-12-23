@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
  *
  * Codes: 0 clear · 1-2 partly · 3 overcast · 45/48 fog · 51-67/80-82 rain ·
  * 56/57/66/67 freezing drizzle/rain (sleet glyph) · 71-77/85-86 snow · 95 thunder ·
- * 96/99 thunder with hail. See README "Methodology".
+ * 96/99 thunder with hail.
  */
 data class WxGlyph(val res: Int, val tint: Color)
 
@@ -66,7 +66,7 @@ fun WeatherGlyph(glyph: WxGlyph, size: Dp = 22.dp, modifier: Modifier = Modifier
 
 /**
  * The compact "weather report" a collapsed day card shows on the right: morning and
- * night conditions, the day's high/low, and rain. Hours are local; "morning" is the
+ * night conditions and the day's high/low. Hours are local; "morning" is the
  * point nearest 9 AM (daytime icon), "night" the point nearest 9 PM (night icon).
  */
 data class DaySummary(
@@ -74,16 +74,8 @@ data class DaySummary(
     val nightCode: Int?,
     val highF: Int?,
     val lowF: Int?,
-    val maxRainProb: Int?,
-    val totalPrecipIn: Double,
 )
 
-// Resolution-agnostic: every field below is either an extremum (max/min/nearest) or a
-// per-row sum, neither of which cares how many rows or how wide each one is — unlike a
-// ROW COUNT, which only means "N hours" when every row is an hour (see
-// [Forecast.stepMinutes]). That's what makes this safe to feed the 15-minute now-view
-// series unmodified. If a future field here ever counts rows instead of summing/extreming
-// them, it needs a stepMinutes-aware conversion like [ForecastBuilder.fmtRowEnd] uses.
 fun summarize(points: List<ForecastPoint>): DaySummary {
     val temps = points.mapNotNull { it.tempF }
     val nearestCodeTo = { target: Int ->
@@ -96,7 +88,5 @@ fun summarize(points: List<ForecastPoint>): DaySummary {
         nightCode = nearestCodeTo(21),
         highF = temps.maxOrNull()?.roundToInt(),
         lowF = temps.minOrNull()?.roundToInt(),
-        maxRainProb = points.mapNotNull { it.precipProb }.maxOrNull()?.roundToInt(),
-        totalPrecipIn = points.sumOf { it.precipIn ?: 0.0 },
     )
 }

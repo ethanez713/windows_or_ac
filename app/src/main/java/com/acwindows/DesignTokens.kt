@@ -2,7 +2,6 @@ package com.acwindows
 
 import android.content.Context
 import android.content.res.Configuration
-import androidx.compose.ui.unit.dp
 
 /**
  * The design system's colour and geometry tokens (docs/ux-redesign.md §0.1–§0.3), for both
@@ -28,7 +27,6 @@ object Tokens {
         val now: Int,
         val storm: Int,
         val blockedBase: Int,
-        val cutoffRule: Int,
         /** UV readout identity — sunlight, not the WHO ramp (a low index would paint green). */
         val sun: Int,
         /** Cloud-cover readout identity — the halftone's white, darkened on paper. */
@@ -94,7 +92,6 @@ object Tokens {
         now = 0xFF92400E.toInt(),
         storm = 0xFF6D28D9.toInt(),
         blockedBase = 0xFF8893A1.toInt(),
-        cutoffRule = argb(115, 62, 56, 48),
         sun = 0xFFA16207.toInt(),
         cloud = 0xFF64748B.toInt(),
         dewBar = 0xFFF1F3F9.toInt(),
@@ -112,7 +109,6 @@ object Tokens {
         now = 0xFFFBBF24.toInt(),
         storm = 0xFFA78BFA.toInt(),
         blockedBase = 0xFF606B7A.toInt(),
-        cutoffRule = argb(128, 214, 208, 197),
         sun = 0xFFFBBF24.toInt(),
         cloud = CloudRamp.CLOUD,
         dewBar = 0xFFF4F5FA.toInt(),
@@ -174,7 +170,7 @@ object Tokens {
      */
     fun blockedBar(d: Data, limitingFactorHue: Int): Int = lerpLinear(d.blockedBase, limitingFactorHue, 0.38f)
 
-    /** Per-factor hue for the blocked-bar tint and the limiting-factor labels. */
+    /** Per-factor hue for the labels that name what blocked an hour. */
     fun factorHue(d: Data, factor: Factor): Int = when (factor) {
         Factor.TEMP -> d.temp
         Factor.DEW -> d.dew
@@ -189,17 +185,9 @@ object Tokens {
         else -> factorHue(d, factor)
     }
 
-    object Radius {
-        val card = 10.dp
-        val control = 7.dp
-        val row = 5.dp
-        val widgetCard = 24.dp
-    }
-
     /**
-     * Width in dp of a rain mark for an hour's rate (inches that hour). The score widget's
-     * rain line stroke, the forecast widget's rain column and the app's rain column all size
-     * from this, so one rate reads at one thickness whatever shape draws it. Absolute in/hr
+     * Width in dp of a rain mark for an hour's rate (inches that hour). The
+     * widget's rain column and the app's both size from this, so one rate reads at one width. Absolute in/hr
      * thresholds, stepped wide enough to tell apart.
      */
     fun rainMarkDp(inchesPerHour: Double): Float = when {

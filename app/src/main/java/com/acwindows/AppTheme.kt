@@ -26,7 +26,6 @@ class DataColors(t: Tokens.Data) {
     val now = Color(t.now)
     val storm = Color(t.storm)
     val blockedBase = Color(t.blockedBase)
-    val cutoffRule = Color(t.cutoffRule)
     val sun = Color(t.sun)
     val cloud = Color(t.cloud)
     val raw = t
@@ -111,7 +110,6 @@ val ClosedSlate = Color(0xFF64748B)
 val UnknownRed = Color(0xFFF87171)
 
 /** Temperature line and hot score bars. Clears 3:1 on both the light paper and the dark card. */
-val HotRed = Color(0xFFEF4444)
 val HotRedArgb = 0xFFEF4444.toInt()
 
 /**

@@ -29,16 +29,10 @@ data class AppConfig(
     val secrets: Secrets = Secrets(),     // user-pasted provider API keys (see SecretsStore)
     val sourceWeights: Map<String, Double> = emptyMap(),  // per-source trust weight (default 1.0)
     val placeName: String? = null,        // label for lat/lon (device fix or address lookup), or null
-    val useDeviceLocation: Boolean = false,  // the Current location: re-read lat/lon before every fetch
     val locationId: String = Locations.CURRENT_ID,
     val widgetForecastHours: Int = 36,    // how many hours ahead the fetch spans
     val appTextScalePct: Int = 100,       // app-wide text scale, 60–200% (widget has its own)
     val dayViewMode: DayViewMode = DayViewMode.TODAY,  // today's card: full day, or now→EOD
-    val appShowHourlyRows: Boolean = false,  // hour-by-hour value strip above the Values charts
-    // Shared by every surface that draws the forecast — the widget, its config preview and
-    // the app's drawer — so a reading means the same thing wherever it is drawn.
-    val aqiPalette: AqiPalette = AqiPalette.EPA,
-    val thunderAlertPct: Double = 50.0,    // storm treatment at/above this thunder chance
 ) {
     /**
      * The zone every hourly row's time is written in: the phone's, whichever location is
@@ -59,11 +53,10 @@ data class AppConfig(
         const val DEFAULT_LON = -74.0060
         /** met.no answers 403 to a user agent carrying an example.com contact, so this has none. */
         const val USER_AGENT = "ac-windows/0.1"
-        // Comfort / decision setpoints seeded on first run:
+        // Comfort setpoints seeded on first run:
         const val DEFAULT_MAX_TEMP_F = 78.0        // don't let the house get warmer than this
         const val DEFAULT_OPEN_SCORE_MIN = 60.0    // open windows when the score is ≥ this (0-100)
         const val DEFAULT_WIDGET_HOURS = 36        // widget graph look-ahead (configurable)
-        const val DEFAULT_THUNDER_ALERT = 50.0     // % thunder chance that earns storm treatment
         // The rest live in Comfort() (dew point 60/65°F, AQI 100/150).
 
         fun load(context: Context, loc: SavedLocation = Locations.selected(context)): AppConfig {
@@ -95,7 +88,6 @@ data class AppConfig(
                     p.getString("weight_$s", null)?.toDoubleOrNull()?.coerceIn(0.0, 10.0) ?: 1.0
                 },
                 placeName = loc.placeName,
-                useDeviceLocation = loc.isCurrent,
                 locationId = loc.id,
                 widgetForecastHours = p.getString("widgetForecastHours", null)?.toIntOrNull()
                     ?.coerceIn(6, 96) ?: DEFAULT_WIDGET_HOURS,
@@ -103,12 +95,6 @@ data class AppConfig(
                 dayViewMode = p.getString("dayViewMode", null)
                     ?.let { name -> runCatching { DayViewMode.valueOf(name) }.getOrNull() }
                     ?: DayViewMode.TODAY,
-                appShowHourlyRows = p.getBoolean("appShowHourlyRows", false),
-                aqiPalette = p.getString("aqiPalette", null)
-                    ?.let { name -> runCatching { AqiPalette.valueOf(name) }.getOrNull() }
-                    ?: AqiPalette.EPA,
-                thunderAlertPct = p.getString("thunderAlertPct", null)?.toDoubleOrNull()
-                    ?.coerceIn(10.0, 70.0) ?: DEFAULT_THUNDER_ALERT,
             )
         }
 
@@ -138,7 +124,6 @@ data class AppConfig(
                 Seed("rainProbMax", base.rainProbMax.toString()),
                 Seed("appTextScalePct", "100"),
                 Seed("widgetForecastHours", DEFAULT_WIDGET_HOURS.toString()),
-                Seed("thunderAlertPct", DEFAULT_THUNDER_ALERT.toString()),
             )
         }
 
@@ -212,7 +197,7 @@ data class AppConfig(
             context: Context, loc: SavedLocation = Locations.selected(context),
         ): AppConfig {
             val cfg = load(context, loc)
-            if (!cfg.useDeviceLocation || !LocationProvider.hasPermission(context)) return cfg
+            if (!loc.isCurrent || !LocationProvider.hasPermission(context)) return cfg
             // Short leash: this runs ahead of every weather fetch, and in the background
             // no fix is coming at all, so the settings screen's patient 12s budget would
             // just stall each refresh for 12s before falling back to the saved coordinates.

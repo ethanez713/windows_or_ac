@@ -7,7 +7,7 @@ import kotlin.math.roundToInt
  * The app's temperature DISPLAY unit.
  *
  * Everything inside the app stays in °F: the [Comfort] setpoints, [ForecastPoint.tempF]
- * and `dewPointF`, [Score], [Decision], and the widget's cached [Snapshot]. That is the
+ * and `dewPointF`, [Score], and the widget's cached [Snapshot]. That is the
  * unit every provider is already asked for, so one
  * canonical internal unit means a stored setpoint can't drift a fraction of a degree
  * every time this toggle is flipped.

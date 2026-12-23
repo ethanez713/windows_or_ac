@@ -10,12 +10,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.text.TextMeasurer
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -159,18 +154,8 @@ private fun DrawScope.raindrops(left: Float, top: Float, w: Float, bottom: Float
     }
 }
 
-/** Static dashed "now" marker at the current hour (today's graphs only). When [tm] is
- *  given, also draws a small "now" label clamped on-screen. */
-private fun DrawScope.nowMarker(
-    cx: Float, top: Float, bottom: Float, ink: Color, tm: TextMeasurer? = null,
-) {
-    drawLine(
-        ink.copy(alpha = 0.85f), Offset(cx, top), Offset(cx, bottom),
-        strokeWidth = 1.5f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
-    )
-    tm?.let {
-        val l = it.measure("now", TextStyle(color = ink, fontSize = 9.sp, fontWeight = FontWeight.Bold))
-        val x = (cx + 2.dp.toPx()).coerceAtMost(size.width - l.size.width)
-        drawText(l, topLeft = Offset(x.coerceAtLeast(0f), top))
-    }
-}
+/** Static dashed "now" marker at the current hour (today's graph only). */
+private fun DrawScope.nowMarker(cx: Float, top: Float, bottom: Float, ink: Color) = drawLine(
+    ink.copy(alpha = 0.85f), Offset(cx, top), Offset(cx, bottom),
+    strokeWidth = 1.5f.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+)

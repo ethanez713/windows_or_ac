@@ -42,7 +42,6 @@ internal fun DayCard(
     day: DayForecast,
     comfort: Comfort,
     threshold: Double,
-    cfg: AppConfig,
     globalSpans: List<Pair<String, String>>,
     expanded: Boolean,
     unit: TempUnit,
@@ -166,8 +165,6 @@ internal fun DayCard(
                 Spacer(Modifier.height(10.dp))
                 DetailDrawer(
                     day.points, unit,
-                    palette = cfg.aqiPalette,
-                    thunderAlertPct = cfg.thunderAlertPct,
                     comfort = comfort,
                     isToday = isToday,
                     sel = sel,

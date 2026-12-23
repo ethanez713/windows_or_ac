@@ -86,7 +86,6 @@ class ConfigActivity : Activity() {
         updateTempLabels(currentUnit)
         celsiusCheck().isChecked = currentUnit == TempUnit.C
         nowViewCheck().isChecked = cfg.dayViewMode == DayViewMode.NOW
-        hourlyRowsCheck().isChecked = cfg.appShowHourlyRows
         field(R.id.open_score).setText(cfg.comfort.openScoreMin.toInt().toString())
         field(R.id.aqi_ideal).setText(trimNum(cfg.comfort.aqiIdeal))
         field(R.id.aqi_max).setText(cfg.comfort.aqiMax.toString())
@@ -112,7 +111,7 @@ class ConfigActivity : Activity() {
         val discard = findViewById<Button>(R.id.discard)
         staged = StagedEdits(
             fields = valueFields.map { field(it) },
-            checks = listOf(celsiusCheck(), nowViewCheck(), hourlyRowsCheck()),
+            checks = listOf(celsiusCheck(), nowViewCheck()),
             sliders = listOf(textScaleSlider()),
             onToggle = { btn, on -> if (btn.id == R.id.use_celsius) onUnitToggled(on) },
             onSlide = { _, progress -> updateTextScaleLabel(progress) },
@@ -160,7 +159,6 @@ class ConfigActivity : Activity() {
 
     private fun celsiusCheck(): CheckBox = findViewById(R.id.use_celsius)
     private fun nowViewCheck(): CheckBox = findViewById(R.id.start_at_now)
-    private fun hourlyRowsCheck(): CheckBox = findViewById(R.id.show_hourly_rows)
     private fun textScaleSlider(): SeekBar = findViewById(R.id.text_scale_slider)
 
     /**
@@ -271,7 +269,6 @@ class ConfigActivity : Activity() {
             .putString("rainProbMax", rainMax.toString())
             .putString("appTextScalePct", textScalePct.toString())
             .putString("dayViewMode", (if (nowViewCheck().isChecked) DayViewMode.NOW else DayViewMode.TODAY).name)
-            .putBoolean("appShowHourlyRows", hourlyRowsCheck().isChecked)
         weightFields.forEach { (id, src) ->
             val w = field(id).text.toString().toDoubleOrNull()?.coerceIn(0.0, 10.0) ?: 1.0
             ed.putString("weight_$src", trimNum(w))

@@ -206,7 +206,7 @@ fun AppRoot(vm: AppViewModel = viewModel()) {
 
     // Re-read per fetch and resume: the permission or the system location switch can change
     // while the app sits open.
-    val locationMode = remember(ui.updatedAtMs, locations) { LocationProvider.mode(context, true) }
+    val locationMode = remember(ui.updatedAtMs, locations) { LocationProvider.mode(context) }
 
     // Current location without permission would silently forecast the last saved fix, so
     // ask — once per launch, and only when Current is what's on screen.

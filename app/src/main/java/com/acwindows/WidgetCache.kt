@@ -10,22 +10,16 @@ import org.json.JSONObject
  * network when the cache is missing or older than [TTL_MS] (10 min).
  */
 data class Snapshot(
-    val action: Action,
-    val headline: String,
-    val summary: String,
-    val tempF: Double?,
-    val dewPointF: Double?,
-    val aqi: Int?,
-    val nowScore: Double,
-    val confidence: String,
-    val sourcesOk: List<String>,
-    val sourcesTotal: Int,   // sources attempted (ok + failed), for the widget's X/N count
-    val scores: List<Double>,
-    val times: List<String>,
-    val worst: List<Int>,   // per-hour dominant detracting factor (0=temp,1=humid,2=aqi,3=rain; -1=none)
-    val isDay: List<Boolean>,   // per-hour sun-up flag (true sunrise→sunset) for the graph's day/night shading
-    val precipProb: List<Double>,   // per-hour % chance of rain (0 when a source didn't supply it)
-    val precipIn: List<Double>,     // per-hour rain amount, inches (that hour's rate; 0 when unknown)
+    val tempF: Double? = null,
+    val dewPointF: Double? = null,
+    val aqi: Int? = null,
+    val scores: List<Double> = emptyList(),
+    val times: List<String> = emptyList(),
+    /** Per hour, the [Factor] ordinal holding the score down; -1 for none. */
+    val worst: List<Int> = emptyList(),
+    val isDay: List<Boolean> = emptyList(),
+    val precipProb: List<Double> = emptyList(),   // % chance; 0 when no source supplied it
+    val precipIn: List<Double> = emptyList(),     // inches that hour; 0 when unknown
     /**
      * Per-hour temperature / dew point in °F for the graph's optional overlay lines.
      * Nullable per hour (and empty for a snapshot cached before these existed), because 0
@@ -44,11 +38,8 @@ data class Snapshot(
     /** Per-hour UV index and total cloud cover (%), for the forecast panel's opt-in strips. */
     val uvSeries: List<Double?> = emptyList(),
     val cloudSeries: List<Double?> = emptyList(),
-    val bestStart: String?,
-    val bestEnd: String?,
-    val note: String,
     /** When the readings in this snapshot were fetched. */
-    val updatedAtMs: Long,
+    val updatedAtMs: Long = 0L,
     /**
      * Wall-clock time of the FIRST graph bar. The hourly series is a fixed set of absolute
      * clock hours, so without this anchor there is no way to tell where "now" falls once
@@ -66,32 +57,16 @@ data class Snapshot(
  * Where the current moment falls in an hourly series whose first bar starts at
  * [firstHourMs], as a fractional bar index (1.5 = halfway through the second bar).
  * Null when the anchor is unknown, and may fall outside 0..n when the series has aged
- * out — callers decide whether to clamp or to flag it. The hourly (60-minute) case of
- * [nowBarPos] below; kept as its own overload because the widget's cached [Snapshot]
- * stays hourly-only and every existing caller passes just these two args.
+ * out — callers decide whether to clamp or to flag it.
  */
 fun nowBarPos(firstHourMs: Long, nowMs: Long = System.currentTimeMillis()): Double? =
-    nowBarPos(firstHourMs, nowMs, 60)
-
-/**
- * Generalized bar-index math for a series whose rows are [stepMinutes] wide instead of
- * a fixed hour — e.g. the 15-minute near-term series. Same semantics as the two-arg
- * overload otherwise.
- */
-fun nowBarPos(firstMs: Long, nowMs: Long, stepMinutes: Int): Double? =
-    if (firstMs <= 0L) null else (nowMs - firstMs) / (stepMinutes * 60_000L).toDouble()
+    if (firstHourMs <= 0L) null else (nowMs - firstHourMs) / 3_600_000.0
 
 object WidgetCache {
 
     /** Matches the widget's 10-minute auto-refresh tick (see ForecastWidgetProvider). */
     const val TTL_MS = 10 * 60 * 1000L
 
-    /**
-     * Past this age the widget is visibly out of date, not just due a refresh — three
-     * missed ticks means something is actually wrong (no network, aggressive Doze,
-     * background restrictions). The footer and the graph both say so at this point.
-     */
-    const val STALE_MS = 3 * TTL_MS
     private const val PREFS = "ac_windows"
     private const val KEY_PREFIX = "snapshot_"
 
@@ -111,16 +86,9 @@ object WidgetCache {
 
     fun save(context: Context, locationId: String, s: Snapshot) {
         val o = JSONObject()
-            .put("action", s.action.name)
-            .put("headline", s.headline)
-            .put("summary", s.summary)
             .put("tempF", s.tempF ?: JSONObject.NULL)
             .put("dewPointF", s.dewPointF ?: JSONObject.NULL)
             .put("aqi", s.aqi ?: JSONObject.NULL)
-            .put("nowScore", s.nowScore)
-            .put("confidence", s.confidence)
-            .put("sourcesOk", JSONArray(s.sourcesOk))
-            .put("sourcesTotal", s.sourcesTotal)
             .put("scores", JSONArray(s.scores))
             .put("times", JSONArray(s.times))
             .put("worst", JSONArray(s.worst))
@@ -133,9 +101,6 @@ object WidgetCache {
             .put("thunderSeries", nullableArray(s.thunderSeries))
             .put("uvSeries", nullableArray(s.uvSeries))
             .put("cloudSeries", nullableArray(s.cloudSeries))
-            .put("bestStart", s.bestStart ?: JSONObject.NULL)
-            .put("bestEnd", s.bestEnd ?: JSONObject.NULL)
-            .put("note", s.note)
             .put("updatedAtMs", s.updatedAtMs)
             .put("firstHourMs", s.firstHourMs)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -163,16 +128,9 @@ object WidgetCache {
             fun intList(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getInt(it) } } ?: emptyList()
             fun boolList(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getBoolean(it) } } ?: emptyList()
             Snapshot(
-                action = runCatching { Action.valueOf(o.getString("action")) }.getOrDefault(Action.UNKNOWN),
-                headline = o.getString("headline"),
-                summary = o.getString("summary"),
                 tempF = dbl("tempF"),
                 dewPointF = dbl("dewPointF"),
                 aqi = if (o.isNull("aqi")) null else o.getInt("aqi"),
-                nowScore = o.optDouble("nowScore", 0.0),
-                confidence = o.getString("confidence"),
-                sourcesOk = strList("sourcesOk"),
-                sourcesTotal = o.optInt("sourcesTotal", strList("sourcesOk").size),
                 scores = dblList("scores"),
                 times = strList("times"),
                 worst = intList("worst"),
@@ -185,9 +143,6 @@ object WidgetCache {
                 thunderSeries = optNullableDblList("thunderSeries"),
                 uvSeries = optNullableDblList("uvSeries"),
                 cloudSeries = optNullableDblList("cloudSeries"),
-                bestStart = if (o.isNull("bestStart")) null else o.getString("bestStart"),
-                bestEnd = if (o.isNull("bestEnd")) null else o.getString("bestEnd"),
-                note = o.optString("note", ""),
                 updatedAtMs = o.getLong("updatedAtMs"),
                 firstHourMs = o.optLong("firstHourMs", 0L),
             )

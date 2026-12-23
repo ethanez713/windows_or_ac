@@ -286,7 +286,6 @@ internal fun ForecastScreen(
                 day = day,
                 comfort = comfort,
                 threshold = threshold,
-                cfg = cfg,
                 globalSpans = if (isToday && viewMode == DayViewMode.NOW) nowSpans else spans,
                 expanded = expanded == day.date,
                 unit = unit,

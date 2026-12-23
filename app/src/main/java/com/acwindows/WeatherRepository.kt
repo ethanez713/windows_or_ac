@@ -50,6 +50,8 @@ object WeatherRepository {
 
     private const val MM_PER_INCH = 25.4
 
+    private const val APP_FORECAST_DAYS = 14
+
     /**
      * Progressive fetch for the widget. Kicks off every current-reading source plus
      * the hourly-forecast feeds in parallel and invokes [onUpdate] each time a fresh
@@ -105,18 +107,17 @@ object WeatherRepository {
     }
 
     /**
-     * The full-app fetch: current consensus + a multi-day hourly forecast (default 14
-     * days) + home/device state. Same 3-source / 5-second policy as [fetchProgressive],
+     * The full-app fetch: current consensus + a multi-day hourly forecast.
+     * Same 3-source / 5-second policy as [fetchProgressive],
      * emitting an [AppState] on each fresh arrival so the app's source counter and
      * graphs fill in live.
      */
     suspend fun fetchAppStateProgressive(
         cfg: AppConfig,
         cache: ResponseCache,
-        days: Int = cfg.comfort.appForecastDays,
-        deviceSource: DeviceSource = NoopDeviceSource,
         onUpdate: suspend (AppState) -> Unit,
     ): AppState = coroutineScope {
+        val days = APP_FORECAST_DAYS
         this@WeatherRepository.cache = cache
         val readingTasks = currentReadingTasks(cfg)
         val omH = async(Dispatchers.IO) { fetchOpenMeteoHourlyDays(cfg, days) }
@@ -127,14 +128,13 @@ object WeatherRepository {
         val metnoH = async(Dispatchers.IO) { fetchMetnoHourly(cfg, days * 24) }
         val ecmwfH = async(Dispatchers.IO) { fetchOpenMeteoEcmwfRain(cfg, "forecast_days=$days") }
         val tioH = cfg.secrets.tomorrowIo?.let { k -> async(Dispatchers.IO) { fetchTomorrowIoHourly(cfg, k) } }
-        val home = async(Dispatchers.IO) { deviceSource.read(cfg) }
         // The near-term 15-minute series for the app's "now → end of day" view. One more
         // HTTP round trip per refresh, but it's just another feed in the progressive
         // engine: a slow or failed fetch degrades to nearTerm = null in assemble() below
         // rather than delaying the screen past SOURCE_SOFT_DEADLINE_MS.
         val min15 = async(Dispatchers.IO) { fetchOpenMeteoMinutely15(cfg, 96) }
         driveProgressive(
-            readingTasks, listOfNotNull(omH, nwsH, metnoH, ecmwfH, tioH, home, min15),
+            readingTasks, listOfNotNull(omH, nwsH, metnoH, ecmwfH, tioH, min15),
             assemble = { readings, feeds ->
                 val min15Rows = hourlyOf(feeds, min15)
                 AppState(
@@ -146,7 +146,6 @@ object WeatherRepository {
                             tioH?.let { hourlyOf(feeds, it) },
                         ),
                     ),
-                    feeds[home] as? HomeState ?: HomeState(),
                     readings.toList(),
                     nearTerm = if (min15Rows.isEmpty()) null else
                         ForecastBuilder.build(min15Rows, emptyList(), cfg.comfort, stepMinutes = 15),
@@ -258,9 +257,8 @@ object WeatherRepository {
 
     private fun fetchOpenMeteo(cfg: AppConfig): SourceReading = try {
         val base = "https://api.open-meteo.com/v1/forecast?latitude=${cfg.lat}&longitude=${cfg.lon}" +
-            "&current=temperature_2m,relative_humidity_2m,dew_point_2m,apparent_temperature," +
-            "precipitation,weather_code,wind_speed_10m" +
-            "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=mm" +
+            "&current=temperature_2m,relative_humidity_2m,dew_point_2m,wind_speed_10m" +
+            "&temperature_unit=fahrenheit&wind_speed_unit=mph" +
             "&timezone=${cfg.timezoneParam}"
         val cur = getJson(base, cfg.userAgent).getJSONObject("current")
         var aqi: Int? = null
@@ -276,8 +274,6 @@ object WeatherRepository {
             tempF = cur.dblOrNull("temperature_2m"),
             humidityPct = cur.dblOrNull("relative_humidity_2m"),
             dewPointF = cur.dblOrNull("dew_point_2m"),
-            apparentTempF = cur.dblOrNull("apparent_temperature"),
-            precipMm = cur.dblOrNull("precipitation"),
             windMph = cur.dblOrNull("wind_speed_10m"),
             aqi = aqi,
         )
@@ -392,9 +388,9 @@ object WeatherRepository {
         cfg: AppConfig, forecastRange: String, aqiRange: String,
     ): List<Map<String, Any?>> = try {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${cfg.lat}&longitude=${cfg.lon}" +
-            "&hourly=temperature_2m,dew_point_2m,relative_humidity_2m,precipitation_probability," +
-            "precipitation,weather_code,cloud_cover,uv_index,shortwave_radiation,wind_speed_10m,is_day&$forecastRange" +
-            "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" +
+            "&hourly=temperature_2m,dew_point_2m,precipitation_probability,precipitation," +
+            "weather_code,cloud_cover,uv_index,is_day&$forecastRange" +
+            "&temperature_unit=fahrenheit&precipitation_unit=inch" +
             "&timezone=${cfg.timezoneParam}"
         val h = getJson(url, cfg.userAgent).getJSONObject("hourly")
         val times = h.getJSONArray("time")
@@ -404,7 +400,6 @@ object WeatherRepository {
         val precip = h.optJSONArray("precipitation")
         val wcode = h.optJSONArray("weather_code")
         val isDay = h.optJSONArray("is_day")
-        val sw = h.optJSONArray("shortwave_radiation")
         val cloud = h.optJSONArray("cloud_cover")
         val uv = h.optJSONArray("uv_index")
 
@@ -426,7 +421,7 @@ object WeatherRepository {
                 "precipProb" to pop?.dblAt(i), "precipIn" to precip?.dblAt(i),
                 "weatherCode" to wcode?.dblAt(i)?.let { it.roundToInt() },
                 "isDay" to isDay?.dblAt(i)?.let { it >= 0.5 },
-                "shortwaveWm2" to sw?.dblAt(i), "aqi" to aqiByTime[t],
+                "aqi" to aqiByTime[t],
                 "cloudPct" to cloud?.dblAt(i), "uvIndex" to uv?.dblAt(i),
             )
         }
@@ -448,8 +443,8 @@ object WeatherRepository {
     private fun fetchOpenMeteoMinutely15(cfg: AppConfig, steps: Int): List<Map<String, Any?>> = try {
         val url = "https://api.open-meteo.com/v1/forecast?latitude=${cfg.lat}&longitude=${cfg.lon}" +
             "&minutely_15=temperature_2m,dew_point_2m,precipitation,precipitation_probability," +
-            "weather_code,is_day,shortwave_radiation,cloud_cover,uv_index&forecast_minutely_15=$steps" +
-            "&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch" +
+            "weather_code,is_day,cloud_cover,uv_index&forecast_minutely_15=$steps" +
+            "&temperature_unit=fahrenheit&precipitation_unit=inch" +
             "&timezone=${cfg.timezoneParam}"
         val m = getJson(url, cfg.userAgent).getJSONObject("minutely_15")
         val times = m.getJSONArray("time")
@@ -459,7 +454,6 @@ object WeatherRepository {
         val precip = m.optJSONArray("precipitation")
         val wcode = m.optJSONArray("weather_code")
         val isDay = m.optJSONArray("is_day")
-        val sw = m.optJSONArray("shortwave_radiation")
         val cloud = m.optJSONArray("cloud_cover")
         val uv = m.optJSONArray("uv_index")
 
@@ -488,7 +482,7 @@ object WeatherRepository {
                 "precipProb" to pop?.dblAt(i), "precipIn" to precip?.dblAt(i),
                 "weatherCode" to wcode?.dblAt(i)?.let { it.roundToInt() },
                 "isDay" to isDay?.dblAt(i)?.let { it >= 0.5 },
-                "shortwaveWm2" to sw?.dblAt(i), "aqi" to aqiByHour[t.take(13)],
+                "aqi" to aqiByHour[t.take(13)],
                 "cloudPct" to cloud?.dblAt(i), "uvIndex" to uv?.dblAt(i),
             )
         }
@@ -685,8 +679,6 @@ object WeatherRepository {
             tempF = wmed { it.tempF },
             dewPointF = wmed { it.dewPointF },
             humidityPct = wmed { it.humidityPct },
-            apparentTempF = wmed { it.apparentTempF },
-            precipMm = wmed { it.precipMm },
             windMph = wmed { it.windMph },
             aqi = wmed { it.aqi?.toDouble() }?.roundToInt(),
             confidence = confidence,

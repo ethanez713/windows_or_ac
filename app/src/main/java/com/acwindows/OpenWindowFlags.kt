@@ -153,6 +153,3 @@ private fun hourLabelOf(hour: Int): String {
     val h12 = (h % 12).let { if (it == 0) 12 else it }
     return "$h12 $ampm"
 }
-
-/** "2026-06-16T21:00" -> "9 PM". */
-private fun fmt(iso: String): String = ForecastBuilder.fmtHour(iso)

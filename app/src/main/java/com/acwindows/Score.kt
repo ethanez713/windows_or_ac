@@ -4,12 +4,11 @@ import kotlin.math.roundToInt
 
 /**
  * The Open-Window Score.
- * A continuous 0..100 generalisation of Decision.decide(): the product of
- * factors that each ramp between the thresholds configured in [Comfort].
+ * 0..100: the product of factors that each ramp between the thresholds in [Comfort].
  *
  *     score = 100 · f_temp · f_humid · f_aqi · f_rain
  *
- * See README "Methodology" for the full write-up.
+ * The reasoning is in docs/METHODOLOGY.md.
  */
 object Score {
 
@@ -37,7 +36,6 @@ object Score {
         dewPointF: Double? = null,
         aqi: Int? = null,
         precipProb: Double? = null,
-        precipMm: Double? = null,
     ): ScoreBreakdown {
         if (tempF == null) return ScoreBreakdown(0.0, 0.0, 1.0, 1.0, 1.0)
 
@@ -49,11 +47,7 @@ object Score {
         val fHumid = rampDown(dewPointF, c.dewPointIdealF, c.dewPointMaxF) *
             rampUp(dewPointF, c.dewPointMinF, c.dewPointMinIdealF)
         val fAqi = rampDown(aqi?.toDouble(), c.aqiIdeal, c.aqiMax.toDouble())
-        val fRain = when {
-            precipProb != null -> rampDown(precipProb, c.rainProbIdeal, c.rainProbMax)
-            precipMm != null -> if (precipMm > 0) 0.0 else 1.0
-            else -> 1.0
-        }
+        val fRain = rampDown(precipProb, c.rainProbIdeal, c.rainProbMax)
 
         val score = 100.0 * fTemp * fHumid * fAqi * fRain
         fun r3(v: Double) = (v * 1000).roundToInt() / 1000.0
@@ -63,15 +57,14 @@ object Score {
         )
     }
 
-    /** Convenience: just the 0..100 score (what the widget + best-window search use). */
+    /** Just the 0..100 score. */
     fun windowScore(
         c: Comfort,
         tempF: Double?,
         dewPointF: Double? = null,
         aqi: Int? = null,
         precipProb: Double? = null,
-        precipMm: Double? = null,
     ): Double = windowScoreBreakdown(
-        c, tempF, dewPointF, aqi, precipProb, precipMm,
+        c, tempF, dewPointF, aqi, precipProb,
     ).score
 }

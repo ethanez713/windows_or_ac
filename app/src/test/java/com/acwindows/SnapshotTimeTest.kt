@@ -6,27 +6,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The wall-clock anchoring that keeps the widget's text and its graph describing the same
- * moment. The bars are fixed clock hours, so "which bar is now" is a function of the
- * current time, not of the array index — getting that wrong is what let a stale snapshot
- * keep labelling its first bar "now" while the readings had moved on.
- *
- * Pure logic — plain JVM JUnit.
+ * The bars are fixed clock hours, so which one is "now" depends on the current time, not on
+ * the array index: an aging snapshot must not keep calling its first bar "now".
  */
 class SnapshotTimeTest {
 
     private val hour = 3_600_000L
-
-    /** A snapshot whose first bar starts at [firstHourMs] and whose readings are [ageMs] old. */
-    private fun snap(firstHourMs: Long, ageMs: Long, now: Long) = Snapshot(
-        action = Action.OPEN_WINDOWS, headline = "", summary = "", tempF = 70.0,
-        dewPointF = 50.0, aqi = 20, nowScore = 80.0, confidence = "high",
-        sourcesOk = listOf("open-meteo"), sourcesTotal = 3,
-        scores = List(12) { 50.0 }, times = List(12) { "" }, worst = emptyList(),
-        isDay = emptyList(), precipProb = emptyList(), precipIn = emptyList(),
-        bestStart = null, bestEnd = null, note = "",
-        updatedAtMs = now - ageMs, firstHourMs = firstHourMs,
-    )
 
     @Test fun nowSitsInTheFirstBarRightAfterAFetch() {
         val now = 1_700_000_000_000L
@@ -58,11 +43,5 @@ class SnapshotTimeTest {
         // Snapshots cached by a build that predates the anchor: the graph falls back to
         // labelling bar 0 "now" rather than drawing a marker in the wrong place.
         assertNull(nowBarPos(0L))
-    }
-
-    @Test fun ageDrivesTheStaleFlag() {
-        val now = 1_700_000_000_000L
-        assertTrue(snap(now, WidgetCache.TTL_MS, now).ageMs(now) <= WidgetCache.STALE_MS)
-        assertTrue(snap(now, 4 * WidgetCache.TTL_MS, now).ageMs(now) > WidgetCache.STALE_MS)
     }
 }

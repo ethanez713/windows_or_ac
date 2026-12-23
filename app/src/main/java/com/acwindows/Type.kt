@@ -44,9 +44,7 @@ object WidgetType {
         }
     }
 
-    fun heading(ctx: Context): Typeface = of(ctx, R.font.piazzolla_semibold)
     fun ui(ctx: Context): Typeface = of(ctx, R.font.instrument_sans_regular)
-    fun uiBold(ctx: Context): Typeface = of(ctx, R.font.instrument_sans_semibold)
     fun mono(ctx: Context): Typeface = of(ctx, R.font.plex_mono_regular)
     fun monoBold(ctx: Context): Typeface = of(ctx, R.font.plex_mono_semibold)
 }

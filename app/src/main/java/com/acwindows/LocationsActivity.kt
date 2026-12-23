@@ -91,7 +91,7 @@ private fun LocationsScreen(onBack: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<SavedLocation?>(null) }
-    var locationMode by remember { mutableStateOf(LocationProvider.mode(context, true)) }
+    var locationMode by remember { mutableStateOf(LocationProvider.mode(context)) }
     val full = items.size >= Locations.MAX
 
     fun reload() { items = Locations.load(context) }
@@ -124,7 +124,7 @@ private fun LocationsScreen(onBack: () -> Unit) {
     val askPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
-        locationMode = LocationProvider.mode(context, true)
+        locationMode = LocationProvider.mode(context)
         if (!LocationProvider.hasPermission(context)) return@rememberLauncherForActivityResult
         scope.launch {
             val fix = LocationProvider.currentLocation(context) ?: return@launch

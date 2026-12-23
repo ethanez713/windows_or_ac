@@ -137,7 +137,7 @@ object ForecastPanel {
 
             val rainNow = s.precipProb.getOrNull(slice.first) ?: 0.0
             val thunderNow = s.thunderSeries.getOrNull(slice.first)
-            val rank = wxRank(rainNow, thunderNow, cfg.thunderAlertPct)
+            val rank = wxRank(rainNow, thunderNow)
             val label = when (rank) {
                 WxRank.THUNDER -> "Storms"
                 WxRank.RAIN -> "Rain"
@@ -169,7 +169,7 @@ object ForecastPanel {
             // The peak storm hour, if any — what the chip names.
             storm = slice.mapNotNull { i ->
                 val th = s.thunderSeries.getOrNull(i) ?: return@mapNotNull null
-                if (th < cfg.thunderAlertPct) null else s.times.getOrNull(i)?.let { it to th }
+                if (th < THUNDER_ALERT_PCT) null else s.times.getOrNull(i)?.let { it to th }
             }.maxByOrNull { it.second }?.let { (time, th) -> ForecastBuilder.fmtHour(time) to th }
         }
     }
@@ -453,10 +453,10 @@ object ForecastPanel {
             val cx = g.xAt(k).coerceIn(g.x0, g.x1)
             val th = s.thunderSeries.getOrNull(i) ?: 0.0
             c.drawRect(cx - cw / 2, base - ch, cx + cw / 2, base, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (th >= cfg.thunderAlertPct) d.storm else d.rain
+                color = if (th >= THUNDER_ALERT_PCT) d.storm else d.rain
                 alpha = 165
             })
-            if (th >= MARGINAL_THUNDER && th < cfg.thunderAlertPct) {
+            if (th >= MARGINAL_THUNDER && th < THUNDER_ALERT_PCT) {
                 c.drawRect(cx - cw / 2, base - ch, cx + cw / 2, base, Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = d.storm; style = Paint.Style.STROKE; strokeWidth = 0.9f * dp
                 })
@@ -467,7 +467,7 @@ object ForecastPanel {
         val i = idx[peak]
         val chance = s.precipProb.getOrNull(i) ?: 0.0
         val amount = s.precipIn.getOrNull(i) ?: 0.0
-        val storm = (s.thunderSeries.getOrNull(i) ?: 0.0) >= cfg.thunderAlertPct
+        val storm = (s.thunderSeries.getOrNull(i) ?: 0.0) >= THUNDER_ALERT_PCT
         val text = buildString {
             append("${chance.roundToInt()}%")
             if (amount > 0) append("  ${fmtInches(amount)}")
@@ -506,7 +506,7 @@ object ForecastPanel {
     ): Boolean {
         val series = idx.map { s.aqiSeries.getOrNull(it) }
         if (series.all { it == null }) return false
-        val (colors, stops) = AqiRamp.sweep(series, cfg.aqiPalette, dark)
+        val (colors, stops) = AqiRamp.sweep(series, dark)
         val bar = RectF(g.x0, y, g.x1, y + AQI_H * dp)
         c.drawRect(bar, Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(g.x0, 0f, g.x1, 0f, colors, stops, Shader.TileMode.CLAMP)

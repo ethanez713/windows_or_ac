@@ -16,10 +16,8 @@ class ForecastBuilderTest {
     private fun h(time: String, temp: Double, dew: Double = 50.0, aqi: Int = 20, pop: Double = 0.0) =
         mapOf<String, Any?>(
             "time" to time, "tempF" to temp, "dewPointF" to dew,
-            "aqi" to aqi, "precipProb" to pop, "shortwaveWm2" to 0.0,
+            "aqi" to aqi, "precipProb" to pop,
         )
-
-    private fun cross(time: String, temp: Double) = mapOf<String, Any?>("time" to time, "tempF" to temp)
 
     // A warm afternoon cooling into a comfortable evening.
     private val warmThenCool = listOf(
@@ -35,51 +33,9 @@ class ForecastBuilderTest {
         assertEquals(100.0, fc.points.last().score, 0.001)   // 69°F, dry, clean
     }
 
-    @Test fun bestWindowIsTheCoolStretch() {
-        val fc = ForecastBuilder.build(warmThenCool, emptyList(), c)
-        assertEquals("2026-06-15T18:00", fc.bestStart)
-        assertEquals("2026-06-15T21:00", fc.bestEnd)
-        assertTrue(fc.bestAvgScore!! >= c.openScoreMin)
-    }
-
-    @Test fun noWindowWhenAlwaysWarm() {
-        val warm = (16..21).map { h("2026-06-15T${it}:00", 85.0) }
-        val fc = ForecastBuilder.build(warm, emptyList(), c)
-        assertNull(fc.bestStart)
-        assertTrue(fc.notes.any { it.contains("won't beat the AC") })
-    }
-
-    @Test fun noWindowWhenAlwaysCold() {
-        val cold = (0..5).map { h("2026-06-15T0$it:00", 30.0, dew = 20.0) }
-        val fc = ForecastBuilder.build(cold, emptyList(), c)
-        assertNull(fc.bestStart)
-        assertTrue(fc.notes.any { it.contains("Too cold") })
-        assertTrue(fc.notes.none { it.contains("won't beat the AC") })
-    }
-
-    @Test fun tempAgreementAgree() {
-        val nws = warmThenCool.map { cross(it["time"] as String, (it["tempF"] as Double) + 1) }
-        assertEquals("agree", ForecastBuilder.build(warmThenCool, nws, c).tempAgreement)
-    }
-
-    @Test fun tempAgreementConflict() {
-        val nws = warmThenCool.map { cross(it["time"] as String, (it["tempF"] as Double) + 15) }
-        assertEquals("conflict", ForecastBuilder.build(warmThenCool, nws, c).tempAgreement)
-    }
-
-    @Test fun tempAgreementDegradedWithoutCross() {
-        assertEquals("degraded", ForecastBuilder.build(warmThenCool, emptyList(), c).tempAgreement)
-    }
-
     @Test fun emptyForecast() {
         val fc = ForecastBuilder.build(emptyList(), emptyList(), c)
         assertTrue(fc.points.isEmpty())
-        assertNull(fc.bestStart)
-    }
-
-    @Test fun openNowNoteWhenCurrentlyGood() {
-        val fc = ForecastBuilder.build(warmThenCool.reversed(), emptyList(), c)  // cool now -> warm
-        assertTrue(fc.notes.any { it.contains("Good to open now") })
     }
 
     // Rain consensus (see ForecastBuilder.rainConsensus). The real disagreement this

@@ -72,18 +72,13 @@ fun severities(c: Comfort, p: ForecastPoint): Map<Factor, Double> = mapOf(
     Factor.RAIN to severity(p.precipProb, c.rainProbIdeal, c.rainProbMax),
 )
 
-/** The worst hour and factor across a span — see [severity] for why it isn't the min score. */
+/** One factor at the hour it is worst. */
 data class Limiting(val factor: Factor, val point: ForecastPoint, val severity: Double)
-
-fun limitingFactor(c: Comfort, points: List<ForecastPoint>): Limiting? =
-    points.flatMap { p -> severities(c, p).map { (f, s) -> Limiting(f, p, s) } }
-        .filter { it.severity > 0 }
-        .maxByOrNull { it.severity }
 
 /**
  * Every factor that on its own would hold an hour under [threshold], at the hour it is worst,
- * worst first. Unlike [limitingFactor] this doesn't stop at one: a factor hidden behind a
- * worse one in the same hour (muggy dew under rain) is still a reason the day is closed.
+ * worst first. A factor hidden behind a worse one in the same hour (muggy dew under rain) is
+ * still a reason the day is closed.
  */
 fun badConditions(c: Comfort, points: List<ForecastPoint>, threshold: Double): List<Limiting> =
     points.filter { it.score < threshold }
@@ -102,12 +97,15 @@ fun badConditions(c: Comfort, points: List<ForecastPoint>, threshold: Double): L
  * per-day forecast code. Deriving it is what guarantees the icon can never contradict the
  * rain percentage printed beside it, which a daily code routinely does.
  */
+/** A thunder chance at or above this gets the storm treatment on every surface. */
+const val THUNDER_ALERT_PCT = 50.0
+
 enum class WxRank { CLEAR, PARTLY, CLOUDY, RAIN, THUNDER }
 
-fun wxRank(precipProb: Double?, thunderProb: Double?, thunderAlert: Double): WxRank {
+fun wxRank(precipProb: Double?, thunderProb: Double?): WxRank {
     val rain = precipProb ?: 0.0
     return when {
-        (thunderProb ?: 0.0) >= thunderAlert -> WxRank.THUNDER
+        (thunderProb ?: 0.0) >= THUNDER_ALERT_PCT -> WxRank.THUNDER
         rain >= 20 -> WxRank.RAIN
         rain >= 8 -> WxRank.CLOUDY
         rain > 0 -> WxRank.PARTLY
@@ -115,33 +113,10 @@ fun wxRank(precipProb: Double?, thunderProb: Double?, thunderAlert: Double): WxR
     }
 }
 
-/** Hours counted as daytime for the day glyph; the rest make up the night glyph (§0.5). */
-private val DAY_HOURS = 6..19
-
-/**
- * A day's pair of glyphs: the worst rank over its daylight hours, and over its night hours.
- * [hourOf] pulls the local hour out of a point's ISO time.
- */
-fun dayNightRanks(
-    points: List<ForecastPoint>, thunderAlert: Double, hourOf: (ForecastPoint) -> Int?,
-): Pair<WxRank, WxRank> {
-    var day = WxRank.CLEAR
-    var night = WxRank.CLEAR
-    for (p in points) {
-        val h = hourOf(p) ?: continue
-        val r = wxRank(p.precipProb, p.thunderProb, thunderAlert)
-        if (h in DAY_HOURS) {
-            if (r > day) day = r
-        } else if (r > night) night = r
-    }
-    return day to night
-}
-
 /**
  * The factor holding an hour's score down: the smallest of the four multipliers. This is
- * the *within-hour* question, and it is well-posed even where [limitingFactor]'s
- * across-hours one is not — a single hour's multipliers only tie when the readings
- * genuinely do.
+ * only well-posed WITHIN an hour; across hours the multipliers all bottom out at 0, which is
+ * what [severity] is for.
  */
 fun ScoreBreakdown.limiting(): Factor? {
     val m = listOf(Factor.TEMP to fTemp, Factor.DEW to fHumid, Factor.AQI to fAqi, Factor.RAIN to fRain)

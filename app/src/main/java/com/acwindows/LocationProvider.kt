@@ -48,7 +48,7 @@ object LocationProvider {
     )
 
     /**
-     * Where the forecast coordinates are coming from, for the pin the app and widget show.
+     * Whether the Current location can follow the phone, for the pin the app shows.
      *
      * Deliberately answered from the settings and the permission/provider state rather than
      * from whether the last fetch actually got a fix: without ACCESS_BACKGROUND_LOCATION the
@@ -59,15 +59,11 @@ object LocationProvider {
      */
     enum class LocationMode(val iconRes: Int, val label: String) {
         LIVE(R.drawable.ic_location, "Live location"),
-        MANUAL(R.drawable.ic_location_off, "Manually set location"),
         UNAVAILABLE(R.drawable.ic_location_off, "Location unavailable"),
     }
 
-    fun mode(context: Context, useDeviceLocation: Boolean): LocationMode = when {
-        !useDeviceLocation -> LocationMode.MANUAL
-        !hasPermission(context) || !anyProviderEnabled(context) -> LocationMode.UNAVAILABLE
-        else -> LocationMode.LIVE
-    }
+    fun mode(context: Context): LocationMode =
+        if (hasPermission(context) && anyProviderEnabled(context)) LocationMode.LIVE else LocationMode.UNAVAILABLE
 
     /** True while at least one fix source is switched on — i.e. location isn't off system-wide. */
     private fun anyProviderEnabled(context: Context): Boolean = runCatching {

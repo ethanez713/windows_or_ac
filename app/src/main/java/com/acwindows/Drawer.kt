@@ -81,8 +81,6 @@ private val BAR_H = 7.dp
 fun DetailDrawer(
     points: List<ForecastPoint>,
     unit: TempUnit,
-    palette: AqiPalette,
-    thunderAlertPct: Double,
     comfort: Comfort,
     isToday: Boolean,
     // Selected hour is hoisted to the card, so the score bars above can mark it too; null
@@ -117,7 +115,7 @@ fun DetailDrawer(
                 Spacer(Modifier.height(4.dp))
                 GradientBarBlock(
                     "AQI", points.map { it.aqi?.toDouble() },
-                    AqiRamp.sweep(points.map { it.aqi }, palette, dark),
+                    AqiRamp.sweep(points.map { it.aqi }, dark),
                     fmt = { it.roundToInt().toString() }, show = BarValues.HIGH_LOW, sel = sel, tm = tm,
                 )
                 Spacer(Modifier.height(3.dp))
@@ -134,7 +132,7 @@ fun DetailDrawer(
                     overlay = { g -> halftone(g, points.map { it.cloudPct }) },
                 )
                 Spacer(Modifier.height(4.dp))
-                RainBlock(points, thunderAlertPct, tm, nowFrac, selFrac)
+                RainBlock(points, tm, nowFrac, selFrac)
                 TimeAxis(points, tm, nowFrac)
             }
         }
@@ -381,8 +379,7 @@ private fun GradientBarBlock(
  */
 @Composable
 private fun RainBlock(
-    points: List<ForecastPoint>, thunderAlertPct: Double,
-    tm: TextMeasurer, nowFrac: Float?, selFrac: Float?,
+    points: List<ForecastPoint>, tm: TextMeasurer, nowFrac: Float?, selFrac: Float?,
 ) {
     val d = Skin.data
     val chrome = Skin.chrome
@@ -427,7 +424,7 @@ private fun RainBlock(
             val w = Tokens.rainMarkDp(p.precipIn ?: 0.0).dp.toPx()
             val h = max((chance / 100.0).toFloat() * colH, 2.dp.toPx())
             val cx = g.xAt(i).coerceIn(g.left, g.right)
-            val storm = (p.thunderProb ?: 0.0) >= thunderAlertPct
+            val storm = (p.thunderProb ?: 0.0) >= THUNDER_ALERT_PCT
             drawRect(
                 color = if (storm) d.storm else d.rain,
                 topLeft = Offset(cx - w / 2, base - h),
@@ -441,7 +438,7 @@ private fun RainBlock(
                 append("${(p.precipProb ?: 0.0).roundToInt()}%")
                 (p.precipIn ?: 0.0).takeIf { it > 0 }?.let { append("  ${fmtIn(it)}") }
             }
-            val storm = (p.thunderProb ?: 0.0) >= thunderAlertPct
+            val storm = (p.thunderProb ?: 0.0) >= THUNDER_ALERT_PCT
             val halo = if (chrome.dark) Color(0xCC000000) else Color(0xCCFFFFFF)
             val l = tm.measure(text, TextStyle(
                 color = if (storm) d.storm else chrome.body, fontSize = AXIS_TEXT, fontFamily = Mono,

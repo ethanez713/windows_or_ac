@@ -33,19 +33,17 @@ class TokensTest {
         assertClearsFloor("dark", dark = true)
     }
 
-    @Test fun everyAqiPaletteClearsTheFloorAcrossItsRange() {
+    @Test fun theAqiRampClearsTheFloorAcrossItsRange() {
         // The published EPA green and yellow measure ~1:1 on off-white, which is the whole
         // reason the light ramp restates them — so the light steps are the ones to check.
-        for (palette in AqiPalette.values()) {
-            for (dark in listOf(false, true)) {
-                val card = Tokens.chrome(dark).card
-                for (aqi in listOf(0, 25, 50, 75, 100, 150, 200, 300, 400)) {
-                    val ratio = Tokens.contrastRatio(AqiRamp.colorAt(aqi.toDouble(), palette, dark), card)
-                    assertTrue(
-                        "$palette ${if (dark) "dark" else "light"} at AQI $aqi is $ratio:1",
-                        ratio >= Tokens.MIN_MARK_CONTRAST,
-                    )
-                }
+        for (dark in listOf(false, true)) {
+            val card = Tokens.chrome(dark).card
+            for (aqi in listOf(0, 25, 50, 75, 100, 150, 200, 300, 400)) {
+                val ratio = Tokens.contrastRatio(AqiRamp.colorAt(aqi.toDouble(), dark), card)
+                assertTrue(
+                    "${if (dark) "dark" else "light"} at AQI $aqi is $ratio:1",
+                    ratio >= Tokens.MIN_MARK_CONTRAST,
+                )
             }
         }
     }
@@ -74,19 +72,16 @@ class TokensTest {
     @Test fun theRampIsAnchoredOnTheEpaBreakpoints() {
         // Interpolation must not drift the anchors themselves.
         assertEquals(
-            AqiRamp.colorAt(0.0, AqiPalette.EPA, dark = true),
-            AqiRamp.colorAt(-20.0, AqiPalette.EPA, dark = true),
+            AqiRamp.colorAt(0.0, dark = true),
+            AqiRamp.colorAt(-20.0, dark = true),
         )
-        assertEquals("good", AqiRamp.category(50.0))
-        assertEquals("moderate", AqiRamp.category(51.0))
-        assertEquals("hazardous", AqiRamp.category(301.0))
     }
 
     @Test fun sweepHoldsTheLastReadingAcrossAGap() {
         // A missing hour must not drop the strip to clean-air green, which would show air
         // quality that was never measured.
-        val (colors, positions) = AqiRamp.sweep(listOf(140, null, null), AqiPalette.EPA, dark = true)
-        assertEquals(AqiRamp.colorAt(140.0, AqiPalette.EPA, dark = true), colors[0])
+        val (colors, positions) = AqiRamp.sweep(listOf(140, null, null), dark = true)
+        assertEquals(AqiRamp.colorAt(140.0, dark = true), colors[0])
         assertEquals(colors[0], colors[2])
         assertEquals(0f, positions.first(), 1e-6f)
         assertEquals(1f, positions.last(), 1e-6f)
