@@ -45,7 +45,7 @@ class ResponseCache(context: Context) {
             }
             val body = try {
                 call()
-            } catch (e: WeatherRepository.HttpStatusException) {
+            } catch (e: HttpStatusException) {
                 if (e.code != 429) throw e
                 prefs.edit().putLong(pauseKey, now + PAUSE_MS).apply()
                 val cached = if (age == Long.MAX_VALUE) "none" else "${age / 60_000}min"

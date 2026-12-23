@@ -1,0 +1,228 @@
+package com.acwindows
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import kotlin.math.ln
+import kotlin.math.roundToInt
+
+/** Turns each provider's JSON into [SourceReading]s and [ForecastRow]s. No I/O. */
+internal object ProviderJson {
+
+    private const val MM_PER_INCH = 25.4
+    private const val MPH_PER_KMH = 0.621371
+    private const val MPH_PER_MPS = 2.236936
+
+    // ---- Open-Meteo
+
+    fun openMeteoReading(forecast: JSONObject, airQuality: JSONObject?): SourceReading {
+        val cur = forecast.getJSONObject("current")
+        return SourceReading(
+            source = "open-meteo",
+            tempF = cur.dbl("temperature_2m"),
+            humidityPct = cur.dbl("relative_humidity_2m"),
+            dewPointF = cur.dbl("dew_point_2m"),
+            windMph = cur.dbl("wind_speed_10m"),
+            aqi = airQuality?.optJSONObject("current")?.dbl("us_aqi")?.roundToInt(),
+        )
+    }
+
+    /**
+     * An `hourly` or `minutely_15` block, one row per step. AQI comes from a separate endpoint
+     * that is only ever hourly, so every row takes the value of the hour containing it.
+     */
+    fun openMeteoRows(block: JSONObject, aqiByHour: Map<String, Int>): List<ForecastRow> {
+        val times = block.getJSONArray("time")
+        fun column(name: String): (Int) -> Double? = block.optJSONArray(name).let { a -> { i -> a?.dbl(i) } }
+        val temp = column("temperature_2m")
+        val dew = column("dew_point_2m")
+        val pop = column("precipitation_probability")
+        val precip = column("precipitation")
+        val code = column("weather_code")
+        val isDay = column("is_day")
+        val cloud = column("cloud_cover")
+        val uv = column("uv_index")
+        return (0 until times.length()).map { i ->
+            val time = times.getString(i)
+            ForecastRow(
+                time = time, tempF = temp(i), dewPointF = dew(i), aqi = aqiByHour[time.take(HOUR_CHARS)],
+                precipProb = pop(i), precipIn = precip(i), weatherCode = code(i)?.roundToInt(),
+                isDay = isDay(i)?.let { it >= 0.5 }, uvIndex = uv(i), cloudPct = cloud(i),
+            )
+        }
+    }
+
+    /** `us_aqi` keyed by local hour ("2026-08-02T14"). */
+    fun openMeteoAqiByHour(airQuality: JSONObject): Map<String, Int> {
+        val hourly = airQuality.getJSONObject("hourly")
+        val times = hourly.getJSONArray("time")
+        val aqi = hourly.getJSONArray("us_aqi")
+        return (0 until times.length()).mapNotNull { i ->
+            aqi.dbl(i)?.let { times.getString(i).take(HOUR_CHARS) to it.roundToInt() }
+        }.toMap()
+    }
+
+    // ---- US National Weather Service
+
+    fun nwsReading(observation: JSONObject): SourceReading {
+        val p = observation.getJSONObject("properties")
+        return SourceReading(
+            source = "nws",
+            tempF = cToF(p.quantity("temperature")),
+            dewPointF = cToF(p.quantity("dewpoint")),
+            humidityPct = p.quantity("relativeHumidity"),
+            windMph = p.quantity("windSpeed")?.let { it * MPH_PER_KMH },
+        )
+    }
+
+    fun nwsRows(forecast: JSONObject, hours: Int, zone: ZoneId): List<ForecastRow> =
+        forecast.getJSONObject("properties").getJSONArray("periods").objects().take(hours).mapNotNull { p ->
+            // startTime carries the LOCATION's offset; dropping it would label the row in
+            // the location's clock instead of the phone's.
+            val time = offsetHourKey(p.optString("startTime"), zone) ?: return@mapNotNull null
+            ForecastRow(time, precipProb = p.quantity("probabilityOfPrecipitation"))
+        }
+
+    // ---- MET Norway
+
+    fun metnoReading(forecast: JSONObject): SourceReading {
+        val series = forecast.getJSONObject("properties").getJSONArray("timeseries")
+        if (series.length() == 0) throw NoDataException("empty timeseries")
+        val now = series.getJSONObject(0).getJSONObject("data").getJSONObject("instant").getJSONObject("details")
+        val tempC = now.dbl("air_temperature")
+        val rh = now.dbl("relative_humidity")
+        return SourceReading(
+            source = "metno",
+            tempF = cToF(tempC),
+            humidityPct = rh,
+            dewPointF = cToF(dewPointC(tempC, rh)),
+            windMph = now.dbl("wind_speed")?.let { it * MPH_PER_MPS },
+        )
+    }
+
+    /**
+     * Rain AMOUNT only: `probability_of_precipitation` is a Nordic-area field and comes back
+     * null everywhere else. Past the ~2.5-day hourly horizon a row carries only a
+     * `next_6_hours` block; those are skipped rather than smeared across six hours it never
+     * forecast.
+     */
+    fun metnoRows(forecast: JSONObject, hours: Int, zone: ZoneId): List<ForecastRow> =
+        forecast.getJSONObject("properties").getJSONArray("timeseries").objects().take(hours).mapNotNull { e ->
+            val mm = e.optJSONObject("data")?.optJSONObject("next_1_hours")
+                ?.optJSONObject("details")?.dbl("precipitation_amount") ?: return@mapNotNull null
+            val time = utcHourKey(e.optString("time"), zone) ?: return@mapNotNull null
+            ForecastRow(time, precipIn = mm / MM_PER_INCH)
+        }
+
+    // ---- Tomorrow.io
+
+    fun tomorrowIoReading(realtime: JSONObject): SourceReading {
+        val v = realtime.getJSONObject("data").getJSONObject("values")
+        return SourceReading(
+            source = "tomorrowio",
+            tempF = v.dbl("temperature"),
+            dewPointF = v.dbl("dewPoint"),
+            humidityPct = v.dbl("humidity"),
+            windMph = v.dbl("windSpeed"),
+            aqi = v.dbl("epaIndex")?.roundToInt(),
+        )
+    }
+
+    /**
+     * Rain and thunder, the only per-hour thunderstorm probability among the sources. It
+     * forecasts for a POINT, so under scattered convection it reads well below NWS's areal
+     * chance; "will rain reach this house" is the question that decides the windows, so it
+     * votes like any other source.
+     *
+     * The amount comes from `rainIntensity` (in/hr over a 1-hour step): `rainAccumulation`
+     * reports 0 for hours whose own intensity is the highest of the day.
+     */
+    fun tomorrowIoRows(forecast: JSONObject, zone: ZoneId): List<ForecastRow> =
+        forecast.getJSONObject("timelines").getJSONArray("hourly").objects().mapNotNull { row ->
+            val time = utcHourKey(row.optString("time"), zone) ?: return@mapNotNull null
+            val v = row.optJSONObject("values") ?: return@mapNotNull null
+            ForecastRow(
+                time,
+                precipProb = v.dbl("precipitationProbability"),
+                precipIn = v.dbl("rainIntensity"),
+                thunderProb = v.dbl("thunderstormProbability"),
+            )
+        }
+
+    // ---- Pirate Weather
+
+    fun pirateWeatherReading(forecast: JSONObject): SourceReading {
+        val cur = forecast.getJSONObject("currently")
+        return SourceReading(
+            source = "pirateweather",
+            tempF = cur.dbl("temperature"),
+            dewPointF = cur.dbl("dewPoint"),
+            humidityPct = cur.dbl("humidity")?.let { it * 100 },   // API returns 0–1
+            windMph = cur.dbl("windSpeed"),
+        )
+    }
+
+    // ---- AirNow
+
+    /** The overall AQI is the worst of the per-pollutant ones. */
+    fun airNowReading(observations: JSONArray): SourceReading {
+        val worst = observations.objects().mapNotNull { it.dbl("AQI")?.roundToInt() }.filter { it >= 0 }.maxOrNull()
+            ?: throw NoDataException("no AQI in range")
+        return SourceReading(source = "airnow", aqi = worst)
+    }
+
+    // ---- times
+
+    private val LOCAL_MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+
+    /** Length of the "yyyy-MM-ddTHH" prefix that names a row's hour. */
+    private const val HOUR_CHARS = 13
+
+    /**
+     * The key the hourly feeds are joined on: the hour containing [instant], as wall-clock
+     * time in [zone]. Truncated to the hour because Open-Meteo labels its rows on whole
+     * local hours even in a half-hour-offset zone (+5:30 gives "02:00", not "02:30"), so an
+     * exact conversion of another source's UTC hour would land between its rows.
+     */
+    private fun hourKey(instant: Instant, zone: ZoneId): String =
+        instant.atZone(zone).truncatedTo(ChronoUnit.HOURS).format(LOCAL_MINUTE)
+
+    /** [hourKey] of a UTC timestamp ("2026-08-02T14:00:00Z"), or null if unparseable. */
+    fun utcHourKey(utcIso: String, zone: ZoneId): String? =
+        runCatching { hourKey(Instant.parse(utcIso), zone) }.getOrNull()
+
+    /** [hourKey] of a timestamp carrying its own offset ("2026-08-02T14:00:00-04:00"), as NWS sends. */
+    fun offsetHourKey(iso: String, zone: ZoneId): String? =
+        runCatching { hourKey(OffsetDateTime.parse(iso).toInstant(), zone) }.getOrNull()
+
+    // ---- values
+
+    private fun JSONObject.dbl(key: String): Double? =
+        if (isNull(key)) null else optDouble(key).takeUnless { it.isNaN() }
+
+    private fun JSONArray.dbl(i: Int): Double? =
+        if (isNull(i)) null else optDouble(i).takeUnless { it.isNaN() }
+
+    /** NWS wraps every number as {"unitCode": …, "value": …}. */
+    private fun JSONObject.quantity(key: String): Double? = optJSONObject(key)?.dbl("value")
+
+    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+
+    private fun cToF(c: Double?): Double? = c?.let { it * 9 / 5 + 32 }
+
+    /** Magnus-formula dew point (°C) from temperature (°C) + RH (%). */
+    private fun dewPointC(tempC: Double?, rh: Double?): Double? {
+        if (tempC == null || rh == null || rh <= 0) return null
+        val a = 17.625
+        val b = 243.04
+        val gamma = ln(rh / 100.0) + a * tempC / (b + tempC)
+        return b * gamma / (a - gamma)
+    }
+}
+
+/** The provider answered, but with nothing usable for this place. */
+class NoDataException(message: String) : RuntimeException(message)

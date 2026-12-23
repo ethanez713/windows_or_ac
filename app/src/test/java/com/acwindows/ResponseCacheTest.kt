@@ -22,7 +22,7 @@ class ResponseCacheTest {
     private var calls = 0
 
     private fun ok(body: String): () -> String = { calls++; body }
-    private val limited: () -> String = { calls++; throw WeatherRepository.HttpStatusException(429) }
+    private val limited: () -> String = { calls++; throw HttpStatusException(429) }
 
     /** Backdate every cached body, as if written [ms] ago. */
     private fun ageAll(ms: Long) {
@@ -71,8 +71,8 @@ class ResponseCacheTest {
 
     @Test fun otherHttpErrorsPassThroughWithoutPausing() {
         val c = ResponseCache(ctx)
-        assertThrows(WeatherRepository.HttpStatusException::class.java) {
-            c.get(a) { throw WeatherRepository.HttpStatusException(500) }
+        assertThrows(HttpStatusException::class.java) {
+            c.get(a) { throw HttpStatusException(500) }
         }
         assertEquals("ok", c.get(a, call = ok("ok")))
     }

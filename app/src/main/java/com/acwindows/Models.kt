@@ -53,6 +53,24 @@ data class SourceReading(
     val error: String? = null,
 )
 
+/**
+ * One step of one provider's forecast, keyed by its local start time ("2026-08-02T14:00").
+ * A null field means that provider didn't supply it.
+ */
+data class ForecastRow(
+    val time: String,
+    val tempF: Double? = null,
+    val dewPointF: Double? = null,
+    val aqi: Int? = null,
+    val precipProb: Double? = null,
+    val precipIn: Double? = null,
+    val thunderProb: Double? = null,
+    val weatherCode: Int? = null,
+    val isDay: Boolean? = null,
+    val uvIndex: Double? = null,
+    val cloudPct: Double? = null,
+)
+
 /** The current conditions, merged across sources. */
 data class Consensus(
     val tempF: Double? = null,

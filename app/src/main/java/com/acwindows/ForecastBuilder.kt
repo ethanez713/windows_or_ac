@@ -2,7 +2,7 @@ package com.acwindows
 
 /**
  * Builds a scored [Forecast] from hourly series. Open-Meteo supplies the rows; every other feed
- * only votes on the rain fields (see [rainConsensus]).
+ * only votes on the rain fields (see [median]).
  */
 object ForecastBuilder {
 
@@ -44,47 +44,30 @@ object ForecastBuilder {
     }
 
     /**
-     * [crossHourly] is NWS, [extraHourly] any further hourly feeds (today: met.no).
-     * Both are keyed by the same local-ISO `time` string Open-Meteo uses, and any
-     * row either of them lacks simply doesn't vote.
+     * [primary] supplies the rows; each of [rainFeeds] votes on the rain fields of the rows it
+     * shares a `time` with.
      */
     fun build(
-        omHourly: List<Map<String, Any?>>, crossHourly: List<Map<String, Any?>>, c: Comfort,
-        stepMinutes: Int = 60,
-        extraHourly: List<List<Map<String, Any?>>> = emptyList(),
+        primary: List<ForecastRow>, rainFeeds: List<List<ForecastRow>>, c: Comfort, stepMinutes: Int = 60,
     ): Forecast {
-        val rainVoters = (listOf(crossHourly) + extraHourly).map { feed ->
-            feed.mapNotNull { h -> (h["time"] as? String)?.let { it to h } }.toMap()
-        }
-
-        val points = omHourly.mapNotNull { h ->
-            val time = h["time"] as? String ?: return@mapNotNull null
-            val tempF = h["tempF"] as? Double
-            val dewPointF = h["dewPointF"] as? Double
-            val aqi = h["aqi"] as? Int
-            val precipProb = rainConsensus(h["precipProb"] as? Double, rainVoters, time, "precipProb")
-            val precipIn = rainConsensus(h["precipIn"] as? Double, rainVoters, time, "precipIn")
-            val weatherCode = h["weatherCode"] as? Int
-            val thunderProb = thunderConsensus(rainVoters, time, weatherCode)
-            val isDay = h["isDay"] as? Boolean
-            val uvIndex = h["uvIndex"] as? Double
-            val cloudPct = h["cloudPct"] as? Double
-            val breakdown = Score.windowScoreBreakdown(
-                c, tempF = tempF, dewPointF = dewPointF, aqi = aqi, precipProb = precipProb,
-            )
+        val feeds = rainFeeds.map { rows -> rows.associateBy { it.time } }
+        val points = primary.map { row ->
+            val voters = feeds.mapNotNull { it[row.time] }
+            val precipProb = median((voters + row).mapNotNull { it.precipProb })
+            val breakdown = Score.windowScoreBreakdown(c, row.tempF, row.dewPointF, row.aqi, precipProb)
             ForecastPoint(
-                time = time,
+                time = row.time,
                 score = breakdown.score,
-                tempF = tempF,
-                dewPointF = dewPointF,
-                aqi = aqi,
+                tempF = row.tempF,
+                dewPointF = row.dewPointF,
+                aqi = row.aqi,
                 precipProb = precipProb,
-                precipIn = precipIn,
-                thunderProb = thunderProb,
-                weatherCode = weatherCode,
-                isDay = isDay,
-                uvIndex = uvIndex,
-                cloudPct = cloudPct,
+                precipIn = median((voters + row).mapNotNull { it.precipIn }),
+                thunderProb = thunderChance(voters, row.weatherCode),
+                weatherCode = row.weatherCode,
+                isDay = row.isDay,
+                uvIndex = row.uvIndex,
+                cloudPct = row.cloudPct,
                 breakdown = breakdown,
             )
         }
@@ -92,46 +75,31 @@ object ForecastBuilder {
     }
 
     /**
-     * The rain fields are the one place the sources genuinely disagree: Open-Meteo's
-     * deterministic model routinely reports a 0.00" hour that NWS calls 70% likely, and
-     * met.no puts real millimetres in hours Open-Meteo leaves empty. Taking Open-Meteo
-     * alone therefore understates both the chance and the amount, which feeds straight
-     * into the score's rain penalty. So every source that has a value for [key] at
-     * [time] votes, and the median wins — the same robustness argument as the
-     * current-conditions weighted median in WeatherRepository.aggregate.
-     *
-     * With an even number of voters the two middle values are averaged rather than one
-     * being picked: at the usual count of two, picking a side would just be choosing a
-     * single source again.
+     * Rain is where the sources genuinely disagree: Open-Meteo's deterministic model routinely
+     * reports a 0.00" hour that NWS calls 70% likely, and met.no puts real millimetres in hours
+     * Open-Meteo leaves empty. So every source with a value votes and the median wins. An even
+     * count averages the two middle values: with two voters, picking one would just be
+     * trusting a single source again.
      */
-    private fun rainConsensus(
-        omValue: Double?, voters: List<Map<String, Map<String, Any?>>>, time: String, key: String,
-    ): Double? {
-        val vals = (listOfNotNull(omValue) + voters.mapNotNull { it[time]?.get(key) as? Double }).sorted()
-        if (vals.isEmpty()) return null
-        val mid = vals.size / 2
-        return if (vals.size % 2 == 1) vals[mid] else (vals[mid - 1] + vals[mid]) / 2.0
+    private fun median(values: List<Double>): Double? {
+        if (values.isEmpty()) return null
+        val sorted = values.sorted()
+        val mid = sorted.size / 2
+        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2.0
     }
 
     /**
-     * Thunder is a "does anyone see storms" signal, so it takes the MAXIMUM across voters
-     * rather than the median the rain fields use: a single model that resolves a cell the
-     * others smear away is the one worth listening to when the question is whether to
-     * leave the windows open unattended.
+     * Thunder is a "does anyone see storms" signal, so it takes the MAXIMUM rather than the
+     * median: a single model that resolves a cell the others smear away is the one worth
+     * listening to when the question is whether to leave the windows open unattended.
      *
-     * Falls back to the WMO code when no source reports a probability at all — 95 is
-     * thunderstorm, 96/99 thunderstorm with hail — so a deployment without a Tomorrow.io
-     * key still marks storm hours, just coarsely.
+     * Without a source that reports a probability (only Tomorrow.io does), the WMO code still
+     * marks storm hours, just coarsely: 95 is thunderstorm, 96/99 thunderstorm with hail.
      */
-    private fun thunderConsensus(
-        voters: List<Map<String, Map<String, Any?>>>, time: String, weatherCode: Int?,
-    ): Double? {
-        val reported = voters.mapNotNull { it[time]?.get("thunderProb") as? Double }.maxOrNull()
-        if (reported != null) return reported
-        return when (weatherCode) {
+    private fun thunderChance(voters: List<ForecastRow>, weatherCode: Int?): Double? =
+        voters.mapNotNull { it.thunderProb }.maxOrNull() ?: when (weatherCode) {
             96, 99 -> 80.0
             95 -> 60.0
             else -> null
         }
-    }
 }

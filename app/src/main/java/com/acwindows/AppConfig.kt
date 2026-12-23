@@ -3,7 +3,6 @@ package com.acwindows
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
-import java.net.URLEncoder
 import java.time.ZoneId
 import kotlin.math.abs
 
@@ -24,7 +23,6 @@ enum class DayViewMode { TODAY, NOW }
 data class AppConfig(
     val lat: Double,
     val lon: Double,
-    val userAgent: String = USER_AGENT,
     val comfort: Comfort,
     val secrets: Secrets = Secrets(),     // user-pasted provider API keys (see SecretsStore)
     val sourceWeights: Map<String, Double> = emptyMap(),  // per-source trust weight (default 1.0)
@@ -41,9 +39,6 @@ data class AppConfig(
      */
     fun zone(): ZoneId = ZoneId.systemDefault()
 
-    /** [zone] as Open-Meteo's `timezone` query value. */
-    val timezoneParam: String get() = URLEncoder.encode(zone().id, "UTF-8")
-
     companion object {
         // Every source the consensus can see — keyless first, then the optional keyed ones.
         // Used for the per-source trust weights (weighted-median consensus).
@@ -51,8 +46,6 @@ data class AppConfig(
         // New York City, shown until a location is set.
         const val DEFAULT_LAT = 40.7128
         const val DEFAULT_LON = -74.0060
-        /** met.no answers 403 to a user agent carrying an example.com contact, so this has none. */
-        const val USER_AGENT = "ac-windows/0.1"
         // Comfort setpoints seeded on first run:
         const val DEFAULT_MAX_TEMP_F = 78.0        // don't let the house get warmer than this
         const val DEFAULT_OPEN_SCORE_MIN = 60.0    // open windows when the score is ≥ this (0-100)

@@ -8,13 +8,6 @@ class ResolutionTest {
 
     private val c = Comfort()
 
-    /** One Open-Meteo-shaped row (same shape ForecastBuilderTest uses for hourly rows). */
-    private fun row(time: String, temp: Double, dew: Double = 50.0, aqi: Int = 20, pop: Double = 0.0) =
-        mapOf<String, Any?>(
-            "time" to time, "tempF" to temp, "dewPointF" to dew,
-            "aqi" to aqi, "precipProb" to pop,
-        )
-
     /** ISO time for row [index] of a series stepping by [stepMinutes], starting at midnight. */
     private fun rowTime(index: Int, stepMinutes: Int): String {
         val totalMin = index * stepMinutes
@@ -24,7 +17,7 @@ class ResolutionTest {
     }
 
     @Test fun buildAtFifteenMinuteResolutionIsOnePointPerRow() {
-        val rows = (0 until 10).map { row(rowTime(it, 15), 70.0) }
+        val rows = (0 until 10).map { ForecastRow(rowTime(it, 15), tempF = 70.0) }
         val fc = ForecastBuilder.build(rows, emptyList(), c, stepMinutes = 15)
         assertEquals(15, fc.stepMinutes)
         assertEquals(rows.size, fc.points.size)
