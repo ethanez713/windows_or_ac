@@ -25,5 +25,8 @@ jobs:
           cache: gradle
 
       # Hosted runners already set ANDROID_HOME and include platform 34.
-      - name: Unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+      - name: Unit tests and lint
+        run: ./gradlew --no-daemon testDebugUnitTest lintDebug
+      # They need a device to run, so this only proves they still compile.
+      - name: Build the instrumented tests
+        run: ./gradlew --no-daemon assembleDebugAndroidTest
