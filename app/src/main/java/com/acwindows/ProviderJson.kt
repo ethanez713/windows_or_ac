@@ -37,7 +37,7 @@ internal object ProviderJson {
      * An `hourly` or `minutely_15` block, one row per step. AQI comes from a separate endpoint
      * that is only ever hourly, so every row takes the value of the hour containing it.
      */
-    fun openMeteoRows(block: JSONObject, aqiByHour: Map<String, Int>): List<ForecastRow> {
+    fun openMeteoRows(block: JSONObject, aqiByHour: Map<String, Int>, zone: ZoneId): List<ForecastRow> {
         val times = block.getJSONArray("time")
         fun column(name: String): (Int) -> Double? = block.optJSONArray(name).let { a -> { i -> a?.dbl(i) } }
         val temp = column("temperature_2m")
@@ -49,22 +49,23 @@ internal object ProviderJson {
         val cloud = column("cloud_cover")
         val uv = column("uv_index")
         return (0 until times.length()).map { i ->
-            val time = times.getString(i)
+            val start = Instant.ofEpochSecond(times.getLong(i))
             ForecastRow(
-                time = time, tempF = temp(i), dewPointF = dew(i), aqi = aqiByHour[time.take(HOUR_CHARS)],
+                time = start.atZone(zone).format(LOCAL_MINUTE),
+                tempF = temp(i), dewPointF = dew(i), aqi = aqiByHour[hourKey(start, zone)],
                 precipProb = pop(i), precipIn = precip(i), weatherCode = code(i)?.roundToInt(),
                 isDay = isDay(i)?.let { it >= 0.5 }, uvIndex = uv(i), cloudPct = cloud(i),
             )
         }
     }
 
-    /** `us_aqi` keyed by local hour ("2026-08-02T14"). */
-    fun openMeteoAqiByHour(airQuality: JSONObject): Map<String, Int> {
+    /** `us_aqi` by [hourKey]. */
+    fun openMeteoAqiByHour(airQuality: JSONObject, zone: ZoneId): Map<String, Int> {
         val hourly = airQuality.getJSONObject("hourly")
         val times = hourly.getJSONArray("time")
         val aqi = hourly.getJSONArray("us_aqi")
         return (0 until times.length()).mapNotNull { i ->
-            aqi.dbl(i)?.let { times.getString(i).take(HOUR_CHARS) to it.roundToInt() }
+            aqi.dbl(i)?.let { hourKey(Instant.ofEpochSecond(times.getLong(i)), zone) to it.roundToInt() }
         }.toMap()
     }
 
@@ -189,9 +190,6 @@ internal object ProviderJson {
     // ---- times
 
     private val LOCAL_MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
-
-    /** Length of the "yyyy-MM-ddTHH" prefix that names a row's hour. */
-    private const val HOUR_CHARS = 13
 
     /**
      * The key the hourly feeds are joined on: the hour containing [instant], as wall-clock

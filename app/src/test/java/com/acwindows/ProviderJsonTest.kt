@@ -107,21 +107,32 @@ class ProviderJsonTest {
         }
     }
 
+    private fun epoch(iso: String) = Instant.parse(iso).epochSecond
+
     @Test fun openMeteoRowsJoinAqiByHourAndLeaveMissingColumnsNull() {
+        val two = epoch("2026-08-02T18:00:00Z")
+        val three = epoch("2026-08-02T19:00:00Z")
         val aqi = ProviderJson.openMeteoAqiByHour(
-            JSONObject("""{"hourly":{"time":["2026-08-02T14:00","2026-08-02T15:00"],"us_aqi":[55,null]}}"""),
+            JSONObject("""{"hourly":{"time":[$two,$three],"us_aqi":[55,null]}}"""), newYork,
         )
         val rows = ProviderJson.openMeteoRows(
             JSONObject(
-                """{"time":["2026-08-02T14:00","2026-08-02T14:45","2026-08-02T15:00"],
+                """{"time":[$two,${two + 45 * 60},$three],
                     "temperature_2m":[80,79,null],"is_day":[1,1,0],"weather_code":[3,3,95]}""",
             ),
-            aqi,
+            aqi, newYork,
         )
+        assertEquals(listOf("2026-08-02T14:00", "2026-08-02T14:45", "2026-08-02T15:00"), rows.map { it.time })
         assertEquals(listOf(55, 55, null), rows.map { it.aqi })
         assertEquals(listOf(80.0, 79.0, null), rows.map { it.tempF })
         assertEquals(listOf(true, true, false), rows.map { it.isDay })
         assertNull(rows[0].precipProb)
+    }
+
+    @Test fun openMeteoRowsStayOnTheWallClockAcrossAClockChange() {
+        val times = listOf("2026-10-31T16:00:00Z", "2026-11-01T17:00:00Z").map(::epoch)
+        val rows = ProviderJson.openMeteoRows(JSONObject("""{"time":$times}"""), emptyMap(), newYork)
+        assertEquals(listOf("2026-10-31T12:00", "2026-11-01T12:00"), rows.map { it.time })
     }
 
     @Test fun aStationThatStoppedReportingIsAFailedSource() {

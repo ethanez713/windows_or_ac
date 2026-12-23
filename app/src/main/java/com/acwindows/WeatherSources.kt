@@ -23,6 +23,13 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
 
     private val zone = cfg.zone()
 
+    /**
+     * Unix times because Open-Meteo labels local ones with a single UTC offset for the whole
+     * response, which puts every row past a clock change an hour out. The zone still decides
+     * where a day starts.
+     */
+    private val openMeteoTime = "&timeformat=unixtime&timezone=${encode(zone.id)}"
+
     /** One fetch per configured source, to run in parallel. */
     fun readings(): List<() -> SourceReading> = listOfNotNull(
         ::openMeteo, ::nws, ::metno,
@@ -83,7 +90,7 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
 
     private fun openMeteoHourly(range: String, aqiRange: String) = feed("open-meteo hourly") {
         val block = getJson(openMeteoUrl("&hourly=$OPEN_METEO_FIELDS$range$OPEN_METEO_UNITS")).getJSONObject("hourly")
-        ProviderJson.openMeteoRows(block, aqiByHour(aqiRange))
+        ProviderJson.openMeteoRows(block, aqiByHour(aqiRange), zone)
     }
 
     /**
@@ -97,12 +104,12 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
         val range = "&forecast_minutely_15=${hours * 4}"
         val block = getJson(openMeteoUrl("&minutely_15=$OPEN_METEO_FIELDS$range$OPEN_METEO_UNITS"))
             .getJSONObject("minutely_15")
-        ProviderJson.openMeteoRows(block, aqiByHour("&forecast_hours=${hours + 2}"))
+        ProviderJson.openMeteoRows(block, aqiByHour("&forecast_hours=${hours + 2}"), zone)
     }
 
     /** Air quality is optional: without it the AQI factor simply doesn't limit the score. */
     private fun aqiByHour(range: String): Map<String, Int> = try {
-        ProviderJson.openMeteoAqiByHour(getJson(airQualityUrl("&hourly=us_aqi$range")))
+        ProviderJson.openMeteoAqiByHour(getJson(airQualityUrl("&hourly=us_aqi$range")), zone)
     } catch (e: Exception) {
         logFailure("open-meteo air quality", e)
         emptyMap()
@@ -119,7 +126,7 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
                 "&hourly=precipitation_probability,precipitation$range&models=ecmwf_ifs025&precipitation_unit=inch",
             ),
         ).getJSONObject("hourly")
-        ProviderJson.openMeteoRows(block, emptyMap())
+        ProviderJson.openMeteoRows(block, emptyMap(), zone)
     }
 
     fun nwsRain(hours: Int) = feed("nws hourly") {
@@ -140,11 +147,11 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
 
     private fun openMeteoUrl(query: String) =
         "https://api.open-meteo.com/v1/forecast?latitude=${cfg.lat}&longitude=${cfg.lon}" +
-            "$query&timezone=${encode(zone.id)}"
+            "$query$openMeteoTime"
 
     private fun airQualityUrl(query: String) =
         "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${cfg.lat}&longitude=${cfg.lon}" +
-            "$query&timezone=${encode(zone.id)}"
+            "$query$openMeteoTime"
 
     private fun metnoUrl() =
         "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${cfg.lat}&lon=${cfg.lon}"
