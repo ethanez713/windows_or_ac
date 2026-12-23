@@ -413,7 +413,7 @@ object ForecastPanel {
             val mid = y + strip.h * dp / 2
             val label = when (strip) {
                 Strip.SCORE -> if (drawScoreStrip(c, s, idx, g, d, chrome, dp, cfg, y, coldMarkArgb(dark))) StripLabel("WIN", d.score, mid) else null
-                Strip.AQI -> if (drawAqi(c, s, idx, g, d, chrome, dp, cfg, dark, y)) StripLabel("AIR", d.aqi, mid) else null
+                Strip.AQI -> if (drawAqi(c, s, idx, g, chrome, dp, dark, y)) StripLabel("AIR", d.aqi, mid) else null
                 Strip.UV -> if (drawUv(c, s, idx, chrome, dp, dark, g.x0, g.x1, y)) StripLabel("UV", chrome.muted, mid) else null
                 Strip.CLOUD -> if (drawCloud(c, s, idx, chrome, dp, g.x0, g.x1, y)) StripLabel("cld", chrome.muted, mid) else null
             }
@@ -503,8 +503,8 @@ object ForecastPanel {
     }
 
     private fun drawAqi(
-        c: Canvas, s: Snapshot, idx: List<Int>, g: Geom, d: Tokens.Data,
-        chrome: Tokens.Chrome, dp: Float, cfg: AppConfig, dark: Boolean, y: Float,
+        c: Canvas, s: Snapshot, idx: List<Int>, g: Geom,
+        chrome: Tokens.Chrome, dp: Float, dark: Boolean, y: Float,
     ): Boolean {
         val series = idx.map { s.aqiSeries.getOrNull(it) }
         if (series.all { it == null }) return false
