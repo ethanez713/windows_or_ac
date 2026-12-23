@@ -196,6 +196,10 @@ class ForecastWidgetProvider : AppWidgetProvider() {
         }
 
         fun schedulePeriodic(context: Context) {
+            if (widgetIds(context).isEmpty()) {
+                WorkManager.getInstance(context).cancelUniqueWork(PERIODIC_WORK)
+                return
+            }
             // Backstop only — the 10-min alarm tick is the primary driver. 15 min is
             // WorkManager's floor. UPDATE (not KEEP) so a reinstall/version bump re-applies the
             // interval instead of keeping a stale longer one.
