@@ -3,6 +3,7 @@ package com.acwindows
 import android.content.Context
 import android.util.Log
 import java.io.File
+import java.io.IOException
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -35,7 +36,8 @@ class ResponseCache(context: Context) {
         val pauseKey = "pausedUntil_$host"
         synchronized(locks.getOrPut(file.name) { Any() }) {
             val now = System.currentTimeMillis()
-            val age = if (file.exists()) now - file.lastModified() else Long.MAX_VALUE
+            // A body dated in the future means the clock was set back: its real age is unknown.
+            val age = (now - file.lastModified()).takeIf { file.exists() && it >= 0 } ?: Long.MAX_VALUE
             if (age < maxAgeMs) return file.readText()
             if (now < prefs.getLong(pauseKey, 0L)) {
                 if (age < STALE_OK_MS) return file.readText()
@@ -46,15 +48,22 @@ class ResponseCache(context: Context) {
             } catch (e: WeatherRepository.HttpStatusException) {
                 if (e.code != 429) throw e
                 prefs.edit().putLong(pauseKey, now + PAUSE_MS).apply()
-                val cached = if (file.exists()) "${age / 60_000}min" else "none"
+                val cached = if (age == Long.MAX_VALUE) "none" else "${age / 60_000}min"
                 Log.i(TAG, "429 from $host; pausing ${PAUSE_MS / 60_000} min; cached=$cached")
                 if (age < STALE_OK_MS) return file.readText()
                 throw RateLimited(host)
             }
-            file.writeText(body)
+            replace(file, body)
             prune(now)
             return body
         }
+    }
+
+    /** Written beside [file] and renamed over it, so a killed process never leaves half a body. */
+    private fun replace(file: File, body: String) {
+        val tmp = File(dir, "${file.name}.tmp")
+        tmp.writeText(body)
+        if (!tmp.renameTo(file)) throw IOException("could not store ${file.name}")
     }
 
     /** Drop bodies nothing will reuse — places since removed, fixes since moved from. */

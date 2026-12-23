@@ -76,4 +76,18 @@ class ResponseCacheTest {
         }
         assertEquals("ok", c.get(a, call = ok("ok")))
     }
+
+    @Test fun aBodyDatedInTheFutureIsFetchedAgain() {
+        val c = ResponseCache(ctx)
+        c.get(a, call = ok("1"))
+        ageAll(-hour)
+        assertEquals("2", c.get(a, call = ok("2")))
+    }
+
+    @Test fun onlyFinishedBodiesAreLeftOnDisk() {
+        val c = ResponseCache(ctx)
+        c.get(a, call = ok("1"))
+        c.get(b, call = ok("2"))
+        assertEquals(listOf("1", "2"), File(ctx.cacheDir, "responses").listFiles()!!.map { it.readText() }.sorted())
+    }
 }
