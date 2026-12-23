@@ -8,6 +8,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 import java.time.ZoneId
 
 /** Each provider's response shape and units, down to the °F / mph / inches the app works in. */
@@ -34,6 +35,7 @@ class ProviderJsonTest {
                 """{"properties":{"temperature":{"value":20},"dewpoint":{"value":null},
                     "relativeHumidity":{"value":55},"windSpeed":{"value":10}}}""",
             ),
+            Instant.now(),
         )
         assertEquals(68.0, r.tempF!!, 0.001)
         assertNull(r.dewPointF)
@@ -120,5 +122,15 @@ class ProviderJsonTest {
         assertEquals(listOf(80.0, 79.0, null), rows.map { it.tempF })
         assertEquals(listOf(true, true, false), rows.map { it.isDay })
         assertNull(rows[0].precipProb)
+    }
+
+    @Test fun aStationThatStoppedReportingIsAFailedSource() {
+        val obs = JSONObject(
+            """{"properties":{"timestamp":"2026-08-02T12:00:00+00:00","temperature":{"value":20}}}""",
+        )
+        assertEquals(68.0, ProviderJson.nwsReading(obs, Instant.parse("2026-08-02T14:30:00Z")).tempF!!, 0.001)
+        assertThrows(NoDataException::class.java) {
+            ProviderJson.nwsReading(obs, Instant.parse("2026-08-02T17:00:00Z"))
+        }
     }
 }

@@ -3,6 +3,7 @@ package com.acwindows
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -69,8 +70,13 @@ internal object ProviderJson {
 
     // ---- US National Weather Service
 
-    fun nwsReading(observation: JSONObject): SourceReading {
+    /** Stations report hourly and publish late, so "latest" is often two hours old; past three it is a dead station. */
+    private val NWS_MAX_AGE = Duration.ofHours(3)
+
+    fun nwsReading(observation: JSONObject, now: Instant): SourceReading {
         val p = observation.getJSONObject("properties")
+        val age = runCatching { Duration.between(OffsetDateTime.parse(p.optString("timestamp")).toInstant(), now) }.getOrNull()
+        if (age != null && age > NWS_MAX_AGE) throw NoDataException("latest observation is ${age.toHours()} h old")
         return SourceReading(
             source = "nws",
             tempF = cToF(p.quantity("temperature")),

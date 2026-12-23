@@ -5,6 +5,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.time.Instant
 
 class HttpStatusException(val code: Int) : RuntimeException("HTTP $code")
 
@@ -45,7 +46,7 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
         val stations = getJson(stationsUrl, ResponseCache.PLACE_MS).getJSONArray("features")
         if (stations.length() == 0) throw NoDataException("no stations near this location")
         val id = stations.getJSONObject(0).getJSONObject("properties").getString("stationIdentifier")
-        ProviderJson.nwsReading(getJson("https://api.weather.gov/stations/$id/observations/latest"))
+        ProviderJson.nwsReading(getJson("https://api.weather.gov/stations/$id/observations/latest"), Instant.now())
     }
 
     private fun metno() = reading("metno") { ProviderJson.metnoReading(getJson(metnoUrl())) }
