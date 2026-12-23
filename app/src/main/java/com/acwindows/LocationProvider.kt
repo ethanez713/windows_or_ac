@@ -12,6 +12,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Looper
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -32,6 +33,9 @@ object LocationProvider {
 
     /** A cached fix must be at least this accurate (metres) to reuse when precise is requested. */
     private const val PRECISE_ACCURACY_M = 100f
+
+    /** A cached fix older than this is only used when no fresh one arrives. */
+    private const val RECENT_FIX_MS = 15 * 60_000L
 
     /**
      * What ConfigActivity requests. FINE (precise) first with COARSE alongside so the
@@ -84,9 +88,9 @@ object LocationProvider {
         ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
 
     /**
-     * Best-effort current location: the freshest last-known fix if one exists, else a
-     * single fresh fix (bounded by [timeoutMs]). Returns null when location is
-     * off/denied or no fix arrives in time — the caller falls back to manual entry.
+     * Best-effort current location: a cached fix if it is recent, else a single fresh one
+     * (bounded by [timeoutMs]), else whatever the phone last knew. Returns null when location
+     * is off/denied or there has never been a fix — the caller falls back to manual entry.
      * Safe to call from the main thread (the fresh-fix listener uses the main looper).
      */
     @SuppressLint("MissingPermission")   // gated on hasPermission()
@@ -95,7 +99,9 @@ object LocationProvider {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
         val precise = hasPrecise(context)
 
-        lastKnown(lm, precise)?.let { return it }
+        val cached = lm.allProviders.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+        recentFix(cached, precise, System.currentTimeMillis())?.let { return it }
+        val lastKnown = cached.maxByOrNull { it.time }
 
         // With precise permission prefer GPS (metre-level) for the fresh fix; fall back to
         // the coarser NETWORK provider only when GPS is unavailable (indoors, disabled).
@@ -103,23 +109,19 @@ object LocationProvider {
             precise && lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
             lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
             lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-            else -> return null
+            else -> return lastKnown
         }
-        return withTimeoutOrNull(timeoutMs) { singleUpdate(lm, provider) }
+        return withTimeoutOrNull(timeoutMs) { singleUpdate(lm, provider) } ?: lastKnown
     }
 
-    @SuppressLint("MissingPermission")
-    private fun lastKnown(lm: LocationManager, precise: Boolean): Location? {
-        val fixes = lm.allProviders
-            .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
-        // When precise is requested, only reuse a cached fix that is already metre-level;
-        // otherwise fall through to a fresh GPS read rather than hand back a stale
-        // city-level fix. Without precise, the freshest fix (any provider) is fine.
-        return if (precise)
-            fixes.filter { it.hasAccuracy() && it.accuracy <= PRECISE_ACCURACY_M }.maxByOrNull { it.time }
-        else
-            fixes.maxByOrNull { it.time }
-    }
+    /**
+     * The newest of [fixes] that can stand in for a fresh read: at most [RECENT_FIX_MS] old,
+     * so a trip doesn't keep forecasting the city you left, and metre-level when [precise].
+     */
+    internal fun recentFix(fixes: List<Location>, precise: Boolean, nowMs: Long): Location? = fixes
+        .filter { nowMs - it.time <= RECENT_FIX_MS }
+        .filter { !precise || (it.hasAccuracy() && it.accuracy <= PRECISE_ACCURACY_M) }
+        .maxByOrNull { it.time }
 
     @SuppressLint("MissingPermission")
     private suspend fun singleUpdate(lm: LocationManager, provider: String): Location? =
@@ -213,6 +215,7 @@ object LocationProvider {
      * of getFromLocation / getFromLocationName the caller wants; both deliver the same
      * address list, so one wrapper covers forward and reverse lookups.
      */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private suspend fun geocodeAsync(
         start: (Geocoder.GeocodeListener) -> Unit,
     ): Address? = withTimeoutOrNull(8_000) {
