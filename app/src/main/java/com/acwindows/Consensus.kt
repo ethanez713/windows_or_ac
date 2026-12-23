@@ -1,5 +1,6 @@
 package com.acwindows
 
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Sources further apart than this are reported as disagreeing. */
@@ -38,14 +39,19 @@ internal fun consensusOf(readings: List<SourceReading>, weights: Map<String, Dou
     )
 }
 
-/** The median of (value, weight) pairs, or null for none. Weights must be positive. */
+/**
+ * The median of (value, weight) pairs, or null for none. Weights must be positive. When the
+ * weight splits evenly the two middle values average: with two sources, taking either would
+ * just be trusting one of them.
+ */
 internal fun weightedMedian(points: List<Pair<Double, Double>>): Double? {
     val sorted = points.sortedBy { it.first }
     val half = sorted.sumOf { it.second } / 2.0
     var cum = 0.0
-    for ((value, weight) in sorted) {
-        cum += weight
-        if (cum >= half) return value
+    for ((i, point) in sorted.withIndex()) {
+        cum += point.second
+        if (abs(cum - half) < 1e-9) return (point.first + sorted[i + 1].first) / 2
+        if (cum > half) return point.first
     }
     return null
 }

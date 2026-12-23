@@ -77,16 +77,9 @@ object ForecastBuilder {
     /**
      * Rain is where the sources genuinely disagree: Open-Meteo's deterministic model routinely
      * reports a 0.00" hour that NWS calls 70% likely, and met.no puts real millimetres in hours
-     * Open-Meteo leaves empty. So every source with a value votes and the median wins. An even
-     * count averages the two middle values: with two voters, picking one would just be
-     * trusting a single source again.
+     * Open-Meteo leaves empty. So every source with a value gets an equal vote.
      */
-    private fun median(values: List<Double>): Double? {
-        if (values.isEmpty()) return null
-        val sorted = values.sorted()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2.0
-    }
+    private fun median(values: List<Double>): Double? = weightedMedian(values.map { it to 1.0 })
 
     /**
      * Thunder is a "does anyone see storms" signal, so it takes the MAXIMUM rather than the

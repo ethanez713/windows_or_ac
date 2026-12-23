@@ -36,4 +36,9 @@ class ConsensusTest {
         assertEquals("none", merge(src("a", ok = false)).confidence)
         assertNull(merge(src("a", ok = false)).tempF)
     }
+
+    @Test fun anEvenSplitAveragesInsteadOfTakingTheLowerSource() {
+        assertEquals(110, merge(src("open-meteo", aqi = 60), src("airnow", aqi = 160)).aqi)
+        assertEquals(71.0, merge(src("a", 60.0), src("b", 70.0), src("c", 72.0), src("d", 90.0)).tempF!!, 0.0)
+    }
 }
