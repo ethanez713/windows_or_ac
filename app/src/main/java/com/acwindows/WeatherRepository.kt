@@ -19,13 +19,12 @@ private typealias Feed = () -> List<ForecastRow>
 object WeatherRepository {
 
     /**
-     * The widget's fetch: current readings plus the hourly forecast. [onUpdate] gets a fresh
+     * The widget's fetch: current readings plus the next [hours] hours. [onUpdate] gets a fresh
      * result as sources arrive; the return value is the last one.
      */
     suspend fun fetchProgressive(
-        cfg: AppConfig, cache: ResponseCache, onUpdate: suspend (WeatherResult) -> Unit,
+        cfg: AppConfig, cache: ResponseCache, hours: Int, onUpdate: suspend (WeatherResult) -> Unit,
     ): WeatherResult {
-        val hours = cfg.widgetForecastHours
         val sources = WeatherSources(cfg, cache)
         val readings = sources.readings()
         val primary: Feed = { sources.openMeteoHours(hours) }

@@ -59,14 +59,6 @@ class ForecastWidgetSettingsActivity : Activity() {
         ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         apply(saved)
 
-        // How far ahead the app fetches is one global setting shared with the windows
-        // widget, so a horizon past it silently shows fewer hours. Name the cap here
-        // rather than let the preview be the only place it shows up.
-        findViewById<TextView>(R.id.hours_hint).text =
-            "${ForecastWidgetConfig.MIN_HOURS}–${ForecastWidgetConfig.MAX_HOURS}, always starting at " +
-                "the current hour. The app currently fetches ${AppConfig.load(this).widgetForecastHours} " +
-                "hours ahead — past that this widget just shows every hour it has."
-
         val discard = findViewById<Button>(R.id.discard)
         val changed = {
             discard.visibility = if (current() == saved) View.GONE else View.VISIBLE
@@ -163,6 +155,7 @@ class ForecastWidgetSettingsActivity : Activity() {
         val cfg = current()
         if (cfg != saved) {
             ForecastWidgetConfig.save(this, widgetId, cfg)
+            if (cfg.hours > saved.hours) ForecastWidgetProvider.enqueueRefresh(this)
             saved = cfg
         }
         ForecastWidgetProvider.renderAll(this, refreshing = false)

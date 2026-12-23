@@ -77,7 +77,8 @@
                     android:layout_marginStart="8dp"
                     android:text="hours" />
             </LinearLayout>
-            <TextView android:id="@+id/hours_hint" style="@style/CfgHint" />
+            <TextView style="@style/CfgHint"
+                android:text="3–96, always starting at the current hour. The preview shows the hours fetched so far." />
 
             <TextView style="@style/CfgLabel" android:text="Series" />
             <CheckBox android:id="@+id/show_temp" style="@style/CfgCheck" android:text="Temperature" />

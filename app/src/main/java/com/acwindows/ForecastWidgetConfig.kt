@@ -66,6 +66,12 @@ data class ForecastWidgetConfig(
 
         fun locationKey(id: Int) = "forecastLocation_$id"
 
+        /** Extra hours to fetch, so a snapshot still fills the chart when refreshes stop coming. */
+        private const val AGEING_SLACK_HOURS = 12
+
+        fun hoursToFetch(horizons: List<Int>): Int =
+            maxOf(horizons.maxOrNull() ?: 0, DEFAULT_HOURS) + AGEING_SLACK_HOURS
+
         fun clampHours(h: Int) = h.coerceIn(MIN_HOURS, MAX_HOURS)
         fun clampTextScale(p: Int) = p.coerceIn(MIN_TEXT_SCALE, MAX_TEXT_SCALE)
         fun clampOpacity(p: Int) = p.coerceIn(0, 100)

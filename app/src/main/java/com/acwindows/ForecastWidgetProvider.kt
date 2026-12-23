@@ -134,6 +134,13 @@ class ForecastWidgetProvider : AppWidgetProvider() {
         fun boundLocations(context: Context): List<SavedLocation> =
             widgetIds(context).map { locationOf(context, it) }.distinctBy { it.id }
 
+        /** Enough for the furthest-looking widget showing [locationId]. */
+        fun hoursToFetch(context: Context, locationId: String): Int = ForecastWidgetConfig.hoursToFetch(
+            widgetIds(context)
+                .filter { locationOf(context, it).id == locationId }
+                .map { ForecastWidgetConfig.load(context, it).hours },
+        )
+
         /**
          * Queue a refresh, coalescing with one already queued or running (KEEP). Every trigger
          * funnels through here — a tap, the 10-minute tick, a settings save, and onUpdate, which

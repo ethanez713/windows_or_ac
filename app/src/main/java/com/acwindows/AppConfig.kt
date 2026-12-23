@@ -28,7 +28,6 @@ data class AppConfig(
     val sourceWeights: Map<String, Double> = emptyMap(),  // per-source trust weight (default 1.0)
     val placeName: String? = null,        // label for lat/lon (device fix or address lookup), or null
     val locationId: String = Locations.CURRENT_ID,
-    val widgetForecastHours: Int = 36,    // how many hours ahead the fetch spans
     val appTextScalePct: Int = 100,       // app-wide text scale, 60–200% (widget has its own)
     val dayViewMode: DayViewMode = DayViewMode.TODAY,  // today's card: full day, or now→EOD
 ) {
@@ -49,7 +48,6 @@ data class AppConfig(
         // Comfort setpoints seeded on first run:
         const val DEFAULT_MAX_TEMP_F = 78.0        // don't let the house get warmer than this
         const val DEFAULT_OPEN_SCORE_MIN = 60.0    // open windows when the score is ≥ this (0-100)
-        const val DEFAULT_WIDGET_HOURS = 36        // widget graph look-ahead (configurable)
         // The rest live in Comfort() (dew point 60/65°F, AQI 100/150).
 
         fun load(context: Context, loc: SavedLocation = Locations.selected(context)): AppConfig {
@@ -82,8 +80,6 @@ data class AppConfig(
                 },
                 placeName = loc.placeName,
                 locationId = loc.id,
-                widgetForecastHours = p.getString("widgetForecastHours", null)?.toIntOrNull()
-                    ?.coerceIn(6, 96) ?: DEFAULT_WIDGET_HOURS,
                 appTextScalePct = p.getString("appTextScalePct", null)?.toIntOrNull()?.coerceIn(60, 200) ?: 100,
                 dayViewMode = p.getString("dayViewMode", null)
                     ?.let { name -> runCatching { DayViewMode.valueOf(name) }.getOrNull() }
@@ -116,7 +112,6 @@ data class AppConfig(
                 Seed("rainProbIdeal", base.rainProbIdeal.toString()),
                 Seed("rainProbMax", base.rainProbMax.toString()),
                 Seed("appTextScalePct", "100"),
-                Seed("widgetForecastHours", DEFAULT_WIDGET_HOURS.toString()),
             )
         }
 
