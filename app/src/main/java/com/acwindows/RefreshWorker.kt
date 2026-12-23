@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
@@ -39,6 +40,8 @@ class RefreshWorker(appContext: Context, params: WorkerParameters) :
      */
     override suspend fun doWork(): Result = try {
         running.withLock { refresh() }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         Log.w(TAG, "refresh failed; next tick will retry", e)
         ForecastWidgetProvider.refreshDone(applicationContext)
@@ -56,6 +59,8 @@ class RefreshWorker(appContext: Context, params: WorkerParameters) :
         targets.forEach { loc ->
             try {
                 refreshLocation(context, loc)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.w(TAG, "refresh failed for one location; next tick will retry", e)
                 ForecastWidgetProvider.renderAll(context, refreshing = false, locationId = loc.id)
