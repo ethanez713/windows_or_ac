@@ -1,7 +1,8 @@
 # Development
 
 Building, installing and debugging the app from the command line. What the app does is in the
-[README](../README.md); how the score is reasoned is in [METHODOLOGY.md](METHODOLOGY.md).
+[README](../README.md); how the score is reasoned is in [METHODOLOGY.md](METHODOLOGY.md), and the rules behind the
+charts are in [DESIGN.md](DESIGN.md).
 
 ## What you need (all free)
 
@@ -18,15 +19,14 @@ Building, installing and debugging the app from the command line. What the app d
 
 **Android Studio (recommended):**
 1. *Open* → select the repository root. Let Gradle sync finish (first sync
-   downloads Gradle + dependencies, so it needs internet, and it will create the
-   Gradle wrapper for you). If it offers to upgrade the Android Gradle Plugin,
-   accept.
+   downloads Gradle and the dependencies, so it needs internet). Decline any offer
+   to upgrade the Android Gradle Plugin: its version is paired with the Gradle, Kotlin
+   and Compose compiler versions pinned here.
 2. **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
 3. The APK lands at `app/build/outputs/apk/debug/app-debug.apk`.
 
 **Command line (if you have a JDK + the Android SDK):**
 ```bash
-gradle wrapper            # one-time, only if ./gradlew is missing
 ./gradlew assembleDebug
 # -> app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -42,35 +42,23 @@ Either path works — both are free and local:
 
 ## 3. Set your location
 
-Open the app and tap the gear icon. Either tick **Use my phone's location**, or
-type an address and hit **Look up**, or enter a latitude/longitude by hand (find
-yours at <https://www.latlong.net>). Comfort thresholds are editable on the same
-screen — no rebuild.
+The app opens on your current location and asks for the permission. To use a place instead,
+or to grant nothing, tap the place name (or gear → **Manage locations**) and add an address
+or a latitude/longitude. Comfort thresholds are on the gear screen.
 
 ## 4. Add the widget
 
-Long-press an empty spot on your home screen → **Widgets** → find **AC /
-Windows** → drag it out. It shows "Updating…", then the recommendation. The
-background color encodes the call:
+Long-press an empty spot on your home screen → **Widgets** → **AC / Windows**. Its settings
+open first: the place, how many hours ahead, and which series to draw. Long-press the placed
+widget to reopen them.
 
-| Color | Meaning |
-|---|---|
-| 🟩 green | open your windows |
-| 🟦 blue | run the AC |
-| ◾ slate | keep windows closed (too cold, or AQI/rain) |
-| 🟦 teal | comfortable — your call |
-| 🟥 red | no data (tap to retry) |
-
-**Tap the widget** to refresh immediately; otherwise it updates itself about every
-10 minutes.
+Tap the widget to refresh it at once. It also refreshes itself about every 10 minutes.
 
 ## Local build & emulator (no Android Studio)
 
 The whole loop — compile, install, run in an emulator — works from the command line. The
 **toolchain is user-space** (JDK + SDK + Gradle under `$HOME`, no root); only two emulator
 prerequisites on WSL2 need a one-time `sudo` (KVM access + a handful of host graphics libs).
-This was used to build the APK, boot a headless emulator, and verify the live fetch+decision
-on-device — it's the fastest inner loop.
 
 ### One-time toolchain setup (user-space, no root)
 
@@ -82,7 +70,6 @@ source ~/android-tooling/env.sh
 sdkmanager --licenses
 sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"   # build
 sdkmanager "emulator" "system-images;android-34;google_apis;x86_64"       # emulator
-gradle -p . wrapper --gradle-version 8.7      # one-time: generates ./gradlew
 ```
 
 `env.sh` is the single thing to `source` in any new shell. `local.properties` (`sdk.dir=…`)
@@ -110,18 +97,22 @@ called). If you rebuild the toolchain from scratch, recreate it:
 ./dev.sh build      # compile-verify -> app-debug.apk
 ./dev.sh emu        # boot the emulator HEADLESS (the reliable path on WSL2)
 ./dev.sh install    # build + adb install onto the running emulator/device
-./dev.sh verify     # trigger a refresh, print the on-device fetch+decision from logcat
+./dev.sh verify     # refresh the placed widget, print the fetch result from logcat
 ./dev.sh shot       # screenshot the emulator -> /tmp/acwindows.png
 ./dev.sh run        # the whole loop: emu (if needed) -> install -> verify
 ./dev.sh logs       # tail this app's 'AcWindows' logcat
 ```
 
-`verify` is the key one: it broadcasts `ACTION_REFRESH` (which runs `RefreshWorker` without
-needing a placed widget) and prints the result, e.g.
+`verify` broadcasts the widget's refresh action and prints what `RefreshWorker` logged. A
+refresh fetches only the places that placed widgets show, so put one on the home screen
+first. For example:
 
 ```
-AcWindows: fetch ok=[open-meteo, nws] failed=[] confidence=high temp=74.38 dew=48.31 aqi=38 -> OPEN_WINDOWS: Open your windows
+AcWindows: fetch ok=[open-meteo, nws, metno]/3 failed=[] confidence=HIGH now=74.4 hours=36
 ```
+
+`./widget-check.sh` runs the instrumented test that inflates the widget the way a launcher
+does, which a build alone cannot catch.
 
 **Headless vs. windowed:** the **headless** qemu binary boots reliably with just the libs
 above. The **windowed** binary (`./dev.sh emu-window`, shown via WSLg) additionally needs the
@@ -134,22 +125,36 @@ apps while it runs.
 
 ## Troubleshooting
 
-- **Footer says `⚠ as of …` / the graph's now-line reads "stale"** — the widget
-  hasn't managed a refresh in a while. Aggressive battery optimization is the
-  usual cause (Doze also stretches the 10-min tick to ~15 when the phone is
-  idle). Tapping the widget forces an immediate refresh; to keep the automatic
-  updates on schedule, exempt the app from battery optimization in Settings.
-- **"no sources reachable"** — check the phone's internet. NWS is US-only, so
-  outside the US only Open-Meteo will respond (still fine — you'll see
-  `degraded` confidence). Double-check your lat/lon.
+- **The widget's now-line sits well inside the chart** — it hasn't refreshed in a
+  while. Aggressive battery optimization is the usual cause (Doze also stretches the
+  10-minute tick when the phone is idle). Tap the widget to refresh, and exempt the
+  app from battery optimization in Settings to keep it on schedule.
+- **"No weather source could be reached"** — check the phone's internet. Tap the
+  sources line in the app to see each provider's error. NWS covers only the US, so
+  elsewhere it is listed as failed and the others carry the forecast.
 - **Address lookup finds nothing** — `Geocoder` is backed by the device's own
   geocoding service, which some de-Googled ROMs don't ship. Enter a
   latitude/longitude by hand instead; everything else works the same.
-- **Gradle/AGP version errors on first sync** — let Android Studio's upgrade
-  assistant bump the versions; the code itself doesn't depend on the exact
-  versions pinned here.
 
-## Scoring engine
+## How the code is laid out
 
-`Decision.kt` and `Score.kt` are the scoring engine. The unit tests next to them
-are its specification. `WeatherRepository.kt` fetches the forecast they score.
+A refresh runs through these in order:
+
+| Step | File |
+|---|---|
+| Request each provider, through an on-disk cache | `WeatherSources.kt`, `ResponseCache.kt` |
+| Parse each response into one row type and one unit system | `ProviderJson.kt` |
+| Run them in parallel and stop waiting for stragglers | `WeatherRepository.kt` |
+| Merge the current readings; merge rain and score each hour | `Consensus.kt`, `ForecastBuilder.kt`, `Score.kt` |
+| Show it in the app | `AppViewModel.kt`, `ForecastScreen.kt`, `DayCard.kt`, `Drawer.kt` |
+| Show it in the widget | `RefreshWorker.kt`, `WidgetCache.kt`, `ForecastPanel.kt` |
+
+Two rules hold throughout. Temperatures are °F everywhere except at the display edge
+(`Units.kt`). Forecast rows are keyed by local ISO time in the phone's zone, whichever place
+is shown.
+
+Checks, as CI runs them:
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebugAndroidTest
+```

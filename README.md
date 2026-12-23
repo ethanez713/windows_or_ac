@@ -25,7 +25,7 @@ entirely on the phone: no account, no server, no telemetry.
 <p><img src="docs/screenshots/widget.png" width="66%" alt="Home-screen widget"></p>
 
 **On the home screen.** The hours ahead without opening the app: temperature, dew point,
-rain chance, and when the windows are worth opening. It resizes from 2×2 to full width.
+rain chance, and when the windows are worth opening. It resizes from 3×2 to full width.
 
 ## What it does
 
@@ -68,12 +68,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Open the app, set a location (GPS, an address, or coordinates typed by hand), then add
 the widget from the launcher. Toolchain setup, the emulator loop and troubleshooting are
-in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md); the rules behind the charts are in
+[docs/DESIGN.md](docs/DESIGN.md).
 
 ## Privacy
 
-- The only network traffic is to the weather providers, and the only thing sent is a
-  coordinate rounded to about 11 m.
+- Weather requests carry a coordinate, rounded to about 11 m, and your key for the
+  providers that need one. Nothing else is sent.
+- Place names and address lookups use the phone's own geocoder, which is an online service
+  on most phones.
 - Location permission is optional. Type an address or coordinates and grant nothing.
 - API keys for the optional providers stay in app-private storage and are excluded from
   cloud backup and device transfer.

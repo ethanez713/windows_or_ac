@@ -62,9 +62,9 @@ mid-50s, and a 50°F hour still clears the default threshold.
 
 | Signal | Decision | Why |
 |---|---|---|
-| Sun and cloud cover | shown, not scored | Solar load depends on window area, orientation and glazing, which the app does not know, and the temperature forecast already includes the sun's effect on the air. An earlier solar term turned out to be a noisy proxy for temperature. |
-| Wind | shown, not scored | A calm, cool night is still a good night to open up; a wind factor would punish it. |
-| Apparent temperature | shown, not scored | It blends temperature and humidity, which the score keeps separate on purpose. |
+| Sun and cloud cover | shown, not scored | Solar load depends on window area, orientation and glazing, which the app does not know, and the temperature forecast already includes the sun's effect on the air. A solar term is a noisy proxy for temperature. |
+| Wind | listed per source, not scored | A calm, cool night is still a good night to open up; a wind factor would punish it. |
+| Apparent temperature | not used | It blends temperature and humidity, which the score keeps separate on purpose. |
 | Adaptive comfort ([ASHRAE 55][a55]) | not built | The comfort band would slide with the past week's weather. It changes what a fixed setpoint means, so it would have to be opt-in. |
 | Indoor sensors | not built | A real indoor temperature would sharpen every call and make solar modelling worthwhile. |
 | Pollen | not built | Would be one more gate for allergy season. |
@@ -78,7 +78,9 @@ building's thermal mass at night pays off the next day ([Artmann et al.][ccp];
 Each source reports independently and failures are isolated: one that errors or times
 out is listed with its error and left out. The consensus for each field is a weighted
 median, which a single outlier cannot move, and the confidence shown beside it falls
-when the sources disagree.
+when the sources disagree about the temperature. An hour's rain chance and amount are the
+median across the forecasts that cover it; its thunder chance is the highest any of them
+gives.
 
 [econ]: https://www.linkedin.com/pulse/dry-bulb-enthalpy-economizer-brad-telker
 [flush]: https://www.windowmaster.com/expertise/natural-ventilation-and-mixed-mode-ventilation/night-flushing/
