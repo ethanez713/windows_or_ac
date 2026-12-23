@@ -6,7 +6,7 @@
 #   ./dev.sh emu                # boot the emulator HEADLESS (reliable on WSL2)
 #   ./dev.sh emu-window         # boot with a window via WSLg (needs extra Qt libs, see docs/DEVELOPMENT.md)
 #   ./dev.sh install            # build + install onto the running emulator/device
-#   ./dev.sh verify             # trigger a refresh and print the on-device fetch+decision
+#   ./dev.sh verify             # refresh the placed widget and print the fetch result
 #   ./dev.sh shot [file]        # screenshot the emulator (default /tmp/acwindows.png)
 #   ./dev.sh widget             # nudge any placed widget to refresh
 #   ./dev.sh logs               # tail this app's logcat
@@ -25,6 +25,7 @@ source "$ENV"
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PKG="com.acwindows"
+REFRESH="com.acwindows.ACTION_FORECAST_REFRESH"
 AVD="ac_windows_avd"
 APK="$HERE/app/build/outputs/apk/debug/app-debug.apk"
 
@@ -64,22 +65,22 @@ case "${1:-run}" in
     adb install -r "$APK"
     echo "Installed $PKG." ;;
   verify)
-    # Trigger RefreshWorker directly (no home-screen widget needed) and read its log line.
+    # Only the places that placed widgets show are fetched, so without one nothing is logged.
     adb logcat -c
-    adb shell am broadcast -a com.acwindows.ACTION_REFRESH -n "$PKG/.AcWindowsProvider" >/dev/null
-    echo "Fetching on-device (Open-Meteo + NWS)…"
+    adb shell am broadcast -a "$REFRESH" -n "$PKG/.ForecastWidgetProvider" >/dev/null
+    echo "Fetching on-device…"
     for _ in $(seq 1 30); do
       line=$(adb logcat -d -s AcWindows 2>/dev/null | grep -E 'fetch ok=|refresh failed' | tail -1)
       [ -n "${line:-}" ] && { echo "$line"; exit 0; }
       sleep 2
     done
-    echo "No result in 60s — check 'adb logcat -s AcWindows'." ;;
+    echo "No result in 60s. Is a widget on the home screen? See also 'adb logcat -s AcWindows'." ;;
   shot)
     out="${2:-/tmp/acwindows.png}"
     adb exec-out screencap -p > "$out"
     echo "Saved $out" ;;
   widget)
-    adb shell am broadcast -a com.acwindows.ACTION_REFRESH -n "$PKG/.AcWindowsProvider" >/dev/null || true
+    adb shell am broadcast -a "$REFRESH" -n "$PKG/.ForecastWidgetProvider" >/dev/null || true
     echo "Refresh sent. To place the widget: long-press home → Widgets → 'AC / Windows'." ;;
   logs)
     adb logcat -s AcWindows ;;
