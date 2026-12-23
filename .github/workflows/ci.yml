@@ -24,6 +24,12 @@ jobs:
           java-version: "17"
           cache: gradle
 
+      # Robolectric fetches its Android image outside Gradle, so Gradle's cache misses it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: robolectric-${{ hashFiles('app/build.gradle.kts') }}
+
       # Hosted runners already set ANDROID_HOME and include platform 34.
       - name: Unit tests and lint
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug
