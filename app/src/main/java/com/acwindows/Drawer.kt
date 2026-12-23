@@ -80,9 +80,9 @@ private val BAR_H = 7.dp
 @Composable
 fun DetailDrawer(
     points: List<ForecastPoint>,
+    stepMinutes: Int,
     unit: TempUnit,
     comfort: Comfort,
-    isToday: Boolean,
     // Selected hour is hoisted to the card, so the score bars above can mark it too; null
     // follows the present, so an untouched today card still opens on "now".
     sel: Int?,
@@ -91,8 +91,8 @@ fun DetailDrawer(
     if (points.isEmpty()) return
     val tm = rememberTextMeasurer()
     val n = points.size
-    val nowFrac = remember(points, isToday) { if (isToday) nowFractionOf(points) else null }
-    val nowIdx = remember(points, isToday) { if (isToday) nowIndexOf(points) else -1 }
+    val nowFrac = remember(points) { nowFractionOf(points, stepMinutes) }
+    val nowIdx = remember(points) { nowIndexOf(points) }
 
     val activeIdx = sel ?: nowIdx
     // The present is drawn on every today chart as a persistent grey reference; the picked
@@ -100,7 +100,7 @@ fun DetailDrawer(
     val selFrac = sel?.let { if (n <= 1) 0.5f else it.toFloat() / (n - 1) }
 
     Column(Modifier.fillMaxWidth()) {
-        ReadingsLine(points, unit, activeIdx)
+        ReadingsLine(points, stepMinutes, unit, activeIdx)
         Spacer(Modifier.height(8.dp))
         // The scrub gesture lives on the Box itself rather than a matchParentSize() overlay:
         // the overlay's pointer node wasn't laid out on the first frame a card opened, so a
@@ -132,7 +132,7 @@ fun DetailDrawer(
                     overlay = { g -> halftone(g, points.map { it.cloudPct }) },
                 )
                 Spacer(Modifier.height(4.dp))
-                RainBlock(points, tm, nowFrac, selFrac)
+                RainBlock(points, stepMinutes, tm, nowFrac, selFrac)
                 TimeAxis(points, tm, nowFrac)
             }
         }
@@ -150,14 +150,14 @@ fun DetailDrawer(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReadingsLine(points: List<ForecastPoint>, unit: TempUnit, idx: Int) {
+private fun ReadingsLine(points: List<ForecastPoint>, stepMinutes: Int, unit: TempUnit, idx: Int) {
     val d = Skin.data
     val chrome = Skin.chrome
     val parts = mutableListOf<Pair<String, Color>>()
 
     if (idx in points.indices) {
         val p = points[idx]
-        parts += ForecastBuilder.fmtHour(p.time) to chrome.heading
+        parts += ForecastBuilder.fmtRowStart(p.time, stepMinutes) to chrome.heading
         parts += "score ${p.score.roundToInt()}" to d.score
         p.tempF?.let { parts += unit.degUnit(it) to d.temp }
         p.dewPointF?.let { parts += "dew ${unit.deg(it)}" to d.dew }
@@ -379,7 +379,7 @@ private fun GradientBarBlock(
  */
 @Composable
 private fun RainBlock(
-    points: List<ForecastPoint>, tm: TextMeasurer, nowFrac: Float?, selFrac: Float?,
+    points: List<ForecastPoint>, stepMinutes: Int, tm: TextMeasurer, nowFrac: Float?, selFrac: Float?,
 ) {
     val d = Skin.data
     val chrome = Skin.chrome
@@ -398,7 +398,7 @@ private fun RainBlock(
 
         if (!anyRain) {
             val l = tm.measure(
-                "no rain in 24 h",
+                "no rain in ${(points.size * stepMinutes + 59) / 60} h",
                 TextStyle(color = chrome.faint, fontSize = AXIS_TEXT, fontFamily = Mono),
             )
             drawText(l, topLeft = Offset((size.width - l.size.width) / 2, colTop + colH / 2 - l.size.height / 2))
@@ -421,7 +421,7 @@ private fun RainBlock(
             val chance = p.precipProb ?: 0.0
             if (chance <= 0 && (p.precipIn ?: 0.0) <= 0) return@forEachIndexed
             if (peak < 0 || chance > (points[peak].precipProb ?: 0.0)) peak = i
-            val w = Tokens.rainMarkDp(p.precipIn ?: 0.0).dp.toPx()
+            val w = Tokens.rainMarkDp((p.precipIn ?: 0.0) * 60 / stepMinutes).dp.toPx()
             val h = max((chance / 100.0).toFloat() * colH, 2.dp.toPx())
             val cx = g.xAt(i).coerceIn(g.left, g.right)
             val storm = (p.thunderProb ?: 0.0) >= THUNDER_ALERT_PCT
@@ -481,7 +481,7 @@ private fun TimeAxis(points: List<ForecastPoint>, tm: TextMeasurer, nowFrac: Flo
         }
 
         points.forEachIndexed { i, p ->
-            if (ForecastBuilder.hour(p.time) % 6 != 0) return@forEachIndexed
+            if (!ForecastBuilder.isSixHourMark(p.time)) return@forEachIndexed
             val l = tm.measure(ForecastBuilder.fmtHour(p.time), style)
             val x = (g.xAt(i) - l.size.width / 2).coerceIn(0f, size.width - l.size.width)
             val box = x..(x + l.size.width)
@@ -734,24 +734,6 @@ private fun nowClock(): String {
     val now = java.time.LocalTime.now()
     val h12 = (now.hour % 12).let { if (it == 0) 12 else it }
     return "%d:%02d %s".format(h12, now.minute, if (now.hour < 12) "AM" else "PM")
-}
-
-/** Index of the row covering the present, or -1 when this series doesn't contain now. */
-private fun nowIndexOf(points: List<ForecastPoint>): Int {
-    val prefix = java.time.LocalDateTime.now().toString().take(16)
-    val i = points.indexOfLast { it.time.take(16) <= prefix }
-    return if (i >= 0 && points[i].time.take(10) == java.time.LocalDate.now().toString()) i else -1
-}
-
-/**
- * Where the present falls across the plot, 0..1 — the REAL clock time, not the first
- * forecast hour, so the gap between the rule and the edge is visible staleness.
- */
-private fun nowFractionOf(points: List<ForecastPoint>): Float? {
-    val i = nowIndexOf(points)
-    if (i < 0 || points.size <= 1) return null
-    val within = java.time.LocalTime.now().minute / 60f
-    return ((i + within) / (points.size - 1)).coerceIn(0f, 1f)
 }
 
 private fun dayLabelOf(iso: String): String = try {

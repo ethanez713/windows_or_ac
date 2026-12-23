@@ -23,6 +23,11 @@ class ResolutionTest {
         assertEquals(rows.size, fc.points.size)
     }
 
+    @Test fun aQuarterHourRowIsLabelledWithItsMinutes() {
+        assertEquals("2:45 PM", ForecastBuilder.fmtRowStart("2026-08-07T14:45", 15))
+        assertEquals("2 PM", ForecastBuilder.fmtRowStart("2026-08-07T14:00", 60))
+    }
+
     @Test fun fmtRowEndAddsTheStepNotAFixedHour() {
         assertEquals("6:15 AM", ForecastBuilder.fmtRowEnd("2026-08-07T06:00", 15))
         assertEquals("7:00 AM", ForecastBuilder.fmtRowEnd("2026-08-07T06:45", 15))

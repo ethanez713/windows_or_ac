@@ -815,7 +815,7 @@ object ForecastPanel {
         }
         idx.forEachIndexed { k, i ->
             val time = s.times.getOrNull(i) ?: return@forEachIndexed
-            if (ForecastBuilder.hour(time) % 6 != 0) return@forEachIndexed
+            if (!ForecastBuilder.isSixHourMark(time)) return@forEachIndexed
             val label = ForecastBuilder.fmtHour(time)
             val tw = tick.measureText(label)
             val x = (g.xAt(k) - tw / 2).coerceIn(0f, g.x1 - tw)

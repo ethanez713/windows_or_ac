@@ -71,11 +71,7 @@ internal fun DayCard(
             val hasFlags = remember(globalSpans, flagTimes) {
                 globalSpans.any { (s, e) -> s in flagTimes || e in flagTimes }
             }
-            // Index of the LAST row at/before now, resolution-aware (see [nowIdxOf]) — only
-            // matches on the day/series containing "now", so the marker lands on today's
-            // graphs only (and, in NOW mode, on the right 15-minute row rather than the
-            // hour-prefix match four rows could tie on).
-            val nowIdx = remember(day) { nowIdxOf(day.points) }
+            val nowIdx = remember(day) { nowIndexOf(day.points) }
             // Hour picked by scrubbing the expanded charts; it also drives the marker on the
             // score bars above. Cleared when the card collapses or the day's rows change
             // (length / first timestamp), not on every new list instance — a refresh of the
@@ -164,9 +160,8 @@ internal fun DayCard(
                 HorizontalDivider(color = Skin.chrome.hairline)
                 Spacer(Modifier.height(10.dp))
                 DetailDrawer(
-                    day.points, unit,
+                    day.points, day.stepMinutes, unit,
                     comfort = comfort,
-                    isToday = isToday,
                     sel = sel,
                     onSel = { sel = it },
                 )
@@ -204,25 +199,6 @@ private fun ConditionNotes(bad: List<Limiting>, points: List<ForecastPoint>, uni
         }
     }
     Text(text, modifier, fontFamily = Mono, fontSize = 11.sp, lineHeight = NOTE_LINE_HEIGHT, textAlign = TextAlign.End)
-}
-
-/**
- * Index of the LAST row whose start is <= now, resolution-aware: compares the full
- * "yyyy-MM-ddTHH:mm" local prefix as a string rather than just the hour, since these are
- * local ISO timestamps and lexicographic order matches chronological order. The old
- * hour-prefix match tied on all four rows of a 15-minute hour and landed on the first
- * (wrong) one; this lands on the row actually covering "now" at any resolution. -1 (no
- * marker) whenever every row is in the future — which is every day but the one containing
- * "now", exactly as before.
- */
-private fun nowIdxOf(points: List<ForecastPoint>): Int {
-    val nowPrefix = java.time.LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"))
-    val i = points.indexOfLast { it.time.take(16) <= nowPrefix }
-    // Every row being in the past doesn't mean one of them is "now" — for a day that has
-    // already finished, indexOfLast happily returns its final row. Only a row on today's
-    // date can be the current one, which is the invariant the old hour-prefix match had
-    // for free and this comparison has to restore explicitly.
-    return if (i >= 0 && points[i].time.take(10) == LocalDate.now().toString()) i else -1
 }
 
 // Weekday plus the day of month ("Thu 23"). A variable-width name overruns the

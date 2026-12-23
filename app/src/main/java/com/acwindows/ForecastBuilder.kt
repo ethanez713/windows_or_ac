@@ -17,15 +17,21 @@ object ForecastBuilder {
         return if (h < 0) iso else fmtHourOf(h)
     }
 
+    fun isSixHourMark(iso: String): Boolean = hour(iso) % 6 == 0 && minute(iso) == 0
+
     /**
-     * The label for the END of a row: a window whose last open row is 6 AM runs until 7 AM.
      * Whole-hour steps read "7 AM"; a sub-hour step always shows minutes ("7:00 AM"), since
      * its rows don't all land on the hour.
      */
-    fun fmtRowEnd(iso: String, stepMinutes: Int): String {
+    fun fmtRowStart(iso: String, stepMinutes: Int): String = fmtOffset(iso, 0, stepMinutes)
+
+    /** A window whose last open row is 6 AM runs until 7 AM. */
+    fun fmtRowEnd(iso: String, stepMinutes: Int): String = fmtOffset(iso, stepMinutes, stepMinutes)
+
+    private fun fmtOffset(iso: String, offsetMinutes: Int, stepMinutes: Int): String {
         val h = hour(iso)
         if (h < 0) return iso
-        val total = ((h * 60 + minute(iso) + stepMinutes) % 1440 + 1440) % 1440
+        val total = (h * 60 + minute(iso) + offsetMinutes) % 1440
         val eh = total / 60
         val em = total % 60
         return if (stepMinutes % 60 == 0) fmtHourOf(eh) else fmtClockOf(eh, em)

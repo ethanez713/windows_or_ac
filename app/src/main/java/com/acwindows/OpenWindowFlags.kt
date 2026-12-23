@@ -29,10 +29,6 @@ import androidx.compose.ui.unit.sp
  * span's start flag shows on the day it begins, its end flag on the day it ends — so a
  * window across midnight is one continuous span with no boundary flag. The stagger is
  * bottom-anchored so the pills sit just over the bars.
- *
- * [stepMinutes] is [points]' own row width, needed for the end flag: [ForecastBuilder.fmtRowEnd]
- * closes a row at its start + stepMinutes, not always +1 hour, so a 15-minute now-view row
- * doesn't get labelled 45 minutes later than it actually ends.
  */
 @Composable
 internal fun OpenWindowFlags(
@@ -125,9 +121,7 @@ private fun Density.layoutFlags(
     val texts = mutableListOf<String>()
     globalSpans.forEach { (startIso, endIso) ->
         val si = timeOf.indexOf(startIso)
-        // Start flag keeps naming the row's own hour (unaffected by resolution — see
-        // the GOAL doc: only the end flag over-reports).
-        if (si >= 0) { centers.add(si * bw); texts.add(hourLabelOf(ForecastBuilder.hour(startIso))) }
+        if (si >= 0) { centers.add(si * bw); texts.add(ForecastBuilder.fmtRowStart(startIso, stepMinutes)) }
         val ei = timeOf.indexOf(endIso)
         if (ei >= 0) { centers.add((ei + 1) * bw); texts.add(ForecastBuilder.fmtRowEnd(endIso, stepMinutes)) }
     }
@@ -145,11 +139,3 @@ private fun Density.layoutFlags(
 }
 
 private val FLAG_GAP = 2.dp
-
-/** Hour-of-day (wraps; e.g. 24 → 0) to a label like "4 AM" / "12 PM". */
-private fun hourLabelOf(hour: Int): String {
-    val h = ((hour % 24) + 24) % 24
-    val ampm = if (h < 12) "AM" else "PM"
-    val h12 = (h % 12).let { if (it == 0) 12 else it }
-    return "$h12 $ampm"
-}
