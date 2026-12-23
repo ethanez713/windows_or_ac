@@ -46,6 +46,10 @@ class ForecastWidgetSettingsActivity : Activity() {
         widgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
         ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+            finish()
+            return
+        }
         // Has to be set before the activity can finish — leaving by Back adds the widget
         // with whatever is on screen.
         setResult(RESULT_OK, resultIntent())
@@ -109,9 +113,7 @@ class ForecastWidgetSettingsActivity : Activity() {
         findViewById<Button>(R.id.save).apply {
             // The add flow allocates the id but has not placed the widget yet, so the
             // provider doesn't list it — which is what tells the two entry points apart.
-            // No id at all means this was opened from the app, not from a widget.
-            val placing = widgetId != AppWidgetManager.INVALID_APPWIDGET_ID &&
-                widgetId !in ForecastWidgetProvider.widgetIds(this@ForecastWidgetSettingsActivity).toList()
+            val placing = widgetId !in ForecastWidgetProvider.widgetIds(this@ForecastWidgetSettingsActivity).toList()
             text = if (placing) "Add widget" else "Save"
             setOnClickListener { commit(); finish() }
         }
