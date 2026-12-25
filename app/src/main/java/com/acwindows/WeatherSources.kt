@@ -203,8 +203,8 @@ class WeatherSources(private val cfg: AppConfig, private val cache: ResponseCach
     private companion object {
         const val TAG = "AcWindows"
 
-        /** met.no answers 403 to a user agent carrying an example.com contact, so this has none. */
-        const val USER_AGENT = "ac-windows/0.1"
+        /** weather.gov and met.no ask for a contact here, so they can write before they block. */
+        const val USER_AGENT = "ac-windows/0.1 (https://github.com/ethanez713/windows_or_ac)"
         const val TIMEOUT_MS = 15_000
         const val OPEN_METEO_FIELDS = "temperature_2m,dew_point_2m,precipitation_probability,precipitation," +
             "weather_code,cloud_cover,uv_index,is_day"
