@@ -88,7 +88,7 @@
             android:layout_marginBottom="14dp"
             android:background="#33FFFFFF" />
 
-        <TextView style="@style/CfgLabel" android:text="Open-window threshold (0–100)" />
+        <TextView android:labelFor="@+id/open_score" style="@style/CfgLabel" android:text="Open-window threshold (0–100)" />
         <EditText
             android:id="@+id/open_score"
             style="@style/CfgField"
@@ -103,11 +103,11 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:baselineAligned="false">
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginEnd="8dp">
-                <TextView style="@style/CfgSub" android:text="open down to" />
+                <TextView android:labelFor="@+id/temp_min_ideal" style="@style/CfgSub" android:text="open down to" />
                 <EditText android:id="@+id/temp_min_ideal" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginStart="8dp">
-                <TextView style="@style/CfgSub" android:text="too cold" />
+                <TextView android:labelFor="@+id/temp_min" style="@style/CfgSub" android:text="too cold" />
                 <EditText android:id="@+id/temp_min" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
         </LinearLayout>
@@ -116,22 +116,22 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:baselineAligned="false">
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginEnd="8dp">
-                <TextView style="@style/CfgSub" android:text="comfortable up to" />
+                <TextView android:labelFor="@+id/temp_ideal" style="@style/CfgSub" android:text="comfortable up to" />
                 <EditText android:id="@+id/temp_ideal" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginStart="8dp">
-                <TextView style="@style/CfgSub" android:text="cutoff (AC wins)" />
+                <TextView android:labelFor="@+id/max_temp" style="@style/CfgSub" android:text="cutoff (AC wins)" />
                 <EditText android:id="@+id/max_temp" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:baselineAligned="false">
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginEnd="8dp">
-                <TextView style="@style/CfgSub" android:text="line white below" />
+                <TextView android:labelFor="@+id/temp_line_cold" style="@style/CfgSub" android:text="line white below" />
                 <EditText android:id="@+id/temp_line_cold" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginStart="8dp">
-                <TextView style="@style/CfgSub" android:text="line red above" />
+                <TextView android:labelFor="@+id/temp_line_hot" style="@style/CfgSub" android:text="line red above" />
                 <EditText android:id="@+id/temp_line_hot" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
         </LinearLayout>
@@ -142,22 +142,22 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:baselineAligned="false">
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginEnd="8dp">
-                <TextView style="@style/CfgSub" android:text="comfortable down to" />
+                <TextView android:labelFor="@+id/dew_min_ideal" style="@style/CfgSub" android:text="comfortable down to" />
                 <EditText android:id="@+id/dew_min_ideal" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginStart="8dp">
-                <TextView style="@style/CfgSub" android:text="too dry" />
+                <TextView android:labelFor="@+id/dew_min" style="@style/CfgSub" android:text="too dry" />
                 <EditText android:id="@+id/dew_min" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:baselineAligned="false">
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginEnd="8dp">
-                <TextView style="@style/CfgSub" android:text="comfortable up to" />
+                <TextView android:labelFor="@+id/dew_ideal" style="@style/CfgSub" android:text="comfortable up to" />
                 <EditText android:id="@+id/dew_ideal" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginStart="8dp">
-                <TextView style="@style/CfgSub" android:text="muggy cutoff" />
+                <TextView android:labelFor="@+id/dew_max" style="@style/CfgSub" android:text="muggy cutoff" />
                 <EditText android:id="@+id/dew_max" style="@style/CfgField" android:inputType="numberDecimal|numberSigned" />
             </LinearLayout>
         </LinearLayout>
@@ -168,11 +168,11 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:baselineAligned="false">
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginEnd="8dp">
-                <TextView style="@style/CfgSub" android:text="clean up to" />
+                <TextView android:labelFor="@+id/aqi_ideal" style="@style/CfgSub" android:text="clean up to" />
                 <EditText android:id="@+id/aqi_ideal" style="@style/CfgField" android:inputType="number" />
             </LinearLayout>
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginStart="8dp">
-                <TextView style="@style/CfgSub" android:text="cutoff" />
+                <TextView android:labelFor="@+id/aqi_max" style="@style/CfgSub" android:text="cutoff" />
                 <EditText android:id="@+id/aqi_max" style="@style/CfgField" android:inputType="number" />
             </LinearLayout>
         </LinearLayout>
@@ -181,11 +181,11 @@
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:baselineAligned="false">
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginEnd="8dp">
-                <TextView style="@style/CfgSub" android:text="fine up to" />
+                <TextView android:labelFor="@+id/rain_ideal" style="@style/CfgSub" android:text="fine up to" />
                 <EditText android:id="@+id/rain_ideal" style="@style/CfgField" android:inputType="number" />
             </LinearLayout>
             <LinearLayout style="@style/CfgRangeCol" android:layout_marginStart="8dp">
-                <TextView style="@style/CfgSub" android:text="cutoff" />
+                <TextView android:labelFor="@+id/rain_max" style="@style/CfgSub" android:text="cutoff" />
                 <EditText android:id="@+id/rain_max" style="@style/CfgField" android:inputType="number" />
             </LinearLayout>
         </LinearLayout>
@@ -235,7 +235,7 @@
             android:text="Paste an API key to add a hyperlocal source to the now-reading consensus. Keys are stored only on this phone and kept across app updates. Leave blank to skip." />
 
         <TextView style="@style/CfgLabel" android:text="Tomorrow.io key (temp/dew + AQI)" />
-        <TextView android:id="@+id/link_tomorrowio" style="@style/CfgHint"
+        <TextView android:labelFor="@+id/key_tomorrowio" android:id="@+id/link_tomorrowio" style="@style/CfgHint"
             android:text="Get a free key ↗" android:textColor="#FF60A5FA" android:paddingBottom="4dp" />
         <EditText
             android:id="@+id/key_tomorrowio"
@@ -244,7 +244,7 @@
             android:hint="paste key" />
 
         <TextView style="@style/CfgLabel" android:text="Pirate Weather key (HRRR temp/dew)" />
-        <TextView android:id="@+id/link_pirateweather" style="@style/CfgHint"
+        <TextView android:labelFor="@+id/key_pirateweather" android:id="@+id/link_pirateweather" style="@style/CfgHint"
             android:text="Get a free key ↗" android:textColor="#FF60A5FA" android:paddingBottom="4dp" />
         <EditText
             android:id="@+id/key_pirateweather"
@@ -253,7 +253,7 @@
             android:hint="paste key" />
 
         <TextView style="@style/CfgLabel" android:text="AirNow key (EPA measured AQI)" />
-        <TextView android:id="@+id/link_airnow" style="@style/CfgHint"
+        <TextView android:labelFor="@+id/key_airnow" android:id="@+id/link_airnow" style="@style/CfgHint"
             android:text="Get a free key ↗" android:textColor="#FF60A5FA" android:paddingBottom="4dp" />
         <EditText
             android:id="@+id/key_airnow"
@@ -280,42 +280,42 @@
 
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="6dp">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            <TextView android:labelFor="@+id/weight_openmeteo" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:text="Open-Meteo (model)" android:textColor="#FFFFFFFF" android:textSize="14sp" />
             <EditText android:id="@+id/weight_openmeteo" android:layout_width="72dp"
                 android:layout_height="wrap_content" android:inputType="numberDecimal" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            <TextView android:labelFor="@+id/weight_nws" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:text="NWS (measured station)" android:textColor="#FFFFFFFF" android:textSize="14sp" />
             <EditText android:id="@+id/weight_nws" android:layout_width="72dp"
                 android:layout_height="wrap_content" android:inputType="numberDecimal" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            <TextView android:labelFor="@+id/weight_metno" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:text="MET Norway (global model)" android:textColor="#FFFFFFFF" android:textSize="14sp" />
             <EditText android:id="@+id/weight_metno" android:layout_width="72dp"
                 android:layout_height="wrap_content" android:inputType="numberDecimal" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            <TextView android:labelFor="@+id/weight_tomorrowio" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:text="Tomorrow.io (hyperlocal)" android:textColor="#FFFFFFFF" android:textSize="14sp" />
             <EditText android:id="@+id/weight_tomorrowio" android:layout_width="72dp"
                 android:layout_height="wrap_content" android:inputType="numberDecimal" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            <TextView android:labelFor="@+id/weight_pirateweather" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:text="Pirate Weather (HRRR)" android:textColor="#FFFFFFFF" android:textSize="14sp" />
             <EditText android:id="@+id/weight_pirateweather" android:layout_width="72dp"
                 android:layout_height="wrap_content" android:inputType="numberDecimal" />
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="4dp">
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            <TextView android:labelFor="@+id/weight_airnow" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
                 android:text="AirNow (measured AQI)" android:textColor="#FFFFFFFF" android:textSize="14sp" />
             <EditText android:id="@+id/weight_airnow" android:layout_width="72dp"
                 android:layout_height="wrap_content" android:inputType="numberDecimal" />
