@@ -45,13 +45,19 @@ class SeverityTest {
     }
 
     @Test fun glyphRankFollowsTheNumbersBesideIt() {
-        assertEquals(WxRank.CLEAR, wxRank(0.0, null))
-        assertEquals(WxRank.PARTLY, wxRank(4.0, null))
-        assertEquals(WxRank.CLOUDY, wxRank(8.0, null))
-        assertEquals(WxRank.RAIN, wxRank(20.0, null))
-        assertEquals(WxRank.THUNDER, wxRank(20.0, 50.0))
+        assertEquals(WxRank.CLOUDY, wxRank(0.0, null, cloudPct = 95.0))
+        assertEquals(WxRank.PARTLY, wxRank(0.0, null, cloudPct = 40.0))
+        assertEquals(WxRank.CLEAR, wxRank(10.0, null, cloudPct = 5.0))
+        assertEquals(WxRank.RAIN, wxRank(20.0, null, cloudPct = 5.0))
+        assertEquals(WxRank.THUNDER, wxRank(20.0, 50.0, cloudPct = 100.0))
         // Below the alert threshold a storm chance is not a storm glyph.
-        assertEquals(WxRank.RAIN, wxRank(20.0, 49.0))
+        assertEquals(WxRank.RAIN, wxRank(20.0, 49.0, cloudPct = 100.0))
+    }
+
+    @Test fun rainChanceStandsInForAMissingCloudReading() {
+        assertEquals(WxRank.CLEAR, wxRank(0.0, null, cloudPct = null))
+        assertEquals(WxRank.PARTLY, wxRank(4.0, null, cloudPct = null))
+        assertEquals(WxRank.CLOUDY, wxRank(8.0, null, cloudPct = null))
     }
 
     @Test fun aFactorHiddenBehindAWorseOneIsStillReported() {

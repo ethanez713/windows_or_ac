@@ -96,16 +96,22 @@ fun badConditions(c: Comfort, points: List<ForecastPoint>, threshold: Double): L
 const val THUNDER_ALERT_PCT = 50.0
 
 /**
- * The weather glyph an hour earns, derived from its rain and thunder chances rather than a
- * provider's per-day code, so the icon can never contradict the percentage printed beside it.
+ * The weather glyph an hour earns, derived from the numbers printed beside it rather than a
+ * provider's per-day code, so the icon can never contradict them. Without a cloud reading, the
+ * rain chance stands in for it.
  */
 enum class WxRank { CLEAR, PARTLY, CLOUDY, RAIN, THUNDER }
 
-fun wxRank(precipProb: Double?, thunderProb: Double?): WxRank {
+fun wxRank(precipProb: Double?, thunderProb: Double?, cloudPct: Double?): WxRank {
     val rain = precipProb ?: 0.0
     return when {
         (thunderProb ?: 0.0) >= THUNDER_ALERT_PCT -> WxRank.THUNDER
         rain >= 20 -> WxRank.RAIN
+        cloudPct != null -> when {
+            cloudPct >= 70 -> WxRank.CLOUDY
+            cloudPct >= 25 -> WxRank.PARTLY
+            else -> WxRank.CLEAR
+        }
         rain >= 8 -> WxRank.CLOUDY
         rain > 0 -> WxRank.PARTLY
         else -> WxRank.CLEAR

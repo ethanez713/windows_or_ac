@@ -122,6 +122,8 @@ object ForecastPanel {
         val tempF = s.tempF
         val hero = s.tempF?.let { unit.deg(it) } ?: "—°"
         val place = cfg.placeName?.trim().orEmpty()
+        val rank: WxRank
+        val isNight: Boolean
         val condition: String
         val hi: String
         val lo: String
@@ -139,7 +141,8 @@ object ForecastPanel {
 
             val rainNow = s.precipProb.getOrNull(slice.first) ?: 0.0
             val thunderNow = s.thunderSeries.getOrNull(slice.first)
-            val rank = wxRank(rainNow, thunderNow)
+            rank = wxRank(rainNow, thunderNow, s.cloudSeries.getOrNull(slice.first))
+            isNight = s.isDay.getOrNull(slice.first) == false
             val label = when (rank) {
                 WxRank.THUNDER -> "Storms"
                 WxRank.RAIN -> "Rain"
@@ -309,15 +312,14 @@ object ForecastPanel {
         c.drawText(text, left + padH + glyph + 3f * dp, top + chipH / 2 + 4f * dp, paint)
     }
 
-    private fun glyphRes(head: Head): Int {
-        val rain = head.factors.firstOrNull { it.third == Factor.RAIN }?.second
-            ?.removeSuffix("%")?.toDoubleOrNull() ?: 0.0
-        return when {
-            head.storm != null -> R.drawable.ic_wx_thunder
-            rain >= 20 -> R.drawable.ic_wx_rain
-            rain >= 8 -> R.drawable.ic_wx_cloudy
-            rain > 0 -> R.drawable.ic_wx_partly_day
-            else -> R.drawable.ic_wx_clear_day
+    private fun glyphRes(head: Head): Int = when {
+        head.storm != null -> R.drawable.ic_wx_thunder
+        else -> when (head.rank) {
+            WxRank.THUNDER -> R.drawable.ic_wx_thunder
+            WxRank.RAIN -> R.drawable.ic_wx_rain
+            WxRank.CLOUDY -> R.drawable.ic_wx_cloudy
+            WxRank.PARTLY -> if (head.isNight) R.drawable.ic_wx_partly_night else R.drawable.ic_wx_partly_day
+            WxRank.CLEAR -> if (head.isNight) R.drawable.ic_wx_clear_night else R.drawable.ic_wx_clear_day
         }
     }
 
