@@ -366,7 +366,8 @@ object ForecastPanel {
 
         // 2. rain columns FIRST, behind the temperature line — height is chance (up to the
         // whole plot), WIDTH is intensity.
-        if (widget.showRain) drawRain(context, c, s, idx, widget, g, d, chrome, dp, cfg, ts)
+        val spots = LabelSpots()
+        if (widget.showRain) drawRain(context, c, s, idx, widget, g, d, chrome, dp, cfg, ts, spots)
 
         // 3. temperature/dew axis + gridlines + lines, only when a temperature or dew line is
         // actually shown and has data (so a rain- or AQI-only widget still draws).
@@ -401,7 +402,7 @@ object ForecastPanel {
                     highF = cfg.comfort.dewPointIdealF, lowF = cfg.comfort.dewPointMinIdealF,
                 )
             }
-            drawExtremes(context, c, idx, s, unit, g, lo, hi, d, dp, ts, widget.showTemp, widget.showDew)
+            drawExtremes(context, c, idx, s, unit, g, lo, hi, d, dp, ts, widget.showTemp, widget.showDew, spots)
         }
 
         // 4. the below-plot strips, in order, each in its own reserved band at the panel foot.
@@ -435,7 +436,7 @@ object ForecastPanel {
 
     private fun drawRain(
         context: Context, c: Canvas, s: Snapshot, idx: List<Int>, widget: ForecastWidgetConfig,
-        g: Geom, d: Tokens.Data, chrome: Tokens.Chrome, dp: Float, cfg: AppConfig, ts: Float,
+        g: Geom, d: Tokens.Data, chrome: Tokens.Chrome, dp: Float, cfg: AppConfig, ts: Float, spots: LabelSpots,
     ) {
         // A 100%-chance column fills the WHOLE plot height, so a wet spell is unmissable.
         // The fill is translucent so the temperature line (drawn on top) still reads through
@@ -502,6 +503,7 @@ object ForecastPanel {
             }
         }
         c.drawText(text, x + glyphW, y, paint)
+        spots.reserve(RectF(x, y + paint.ascent(), x + glyphW + textW, y + paint.descent()))
     }
 
     private fun drawAqi(
@@ -727,6 +729,7 @@ object ForecastPanel {
     private fun drawExtremes(
         context: Context, c: Canvas, idx: List<Int>, s: Snapshot, unit: TempUnit, g: Geom,
         lo: Double, hi: Double, d: Tokens.Data, dp: Float, ts: Float, showTemp: Boolean, showDew: Boolean,
+        spots: LabelSpots,
     ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 9f * dp * ts; typeface = WidgetType.monoBold(context); textAlign = Paint.Align.CENTER
@@ -737,23 +740,32 @@ object ForecastPanel {
             val hiIdx = known.maxByOrNull { series[it]!! }!!
             val loIdx = known.minByOrNull { series[it]!! }!!
             paint.color = colour
-            placeValue(c, unit.deg(series[hiIdx]!!), paint, g, hiIdx, g.yAt(unit.fromF(series[hiIdx]!!), lo, hi), above = true, dp, ts)
+            placeValue(c, unit.deg(series[hiIdx]!!), paint, g, hiIdx, g.yAt(unit.fromF(series[hiIdx]!!), lo, hi), above = true, dp, ts, spots)
             if (loIdx != hiIdx) {
-                placeValue(c, unit.deg(series[loIdx]!!), paint, g, loIdx, g.yAt(unit.fromF(series[loIdx]!!), lo, hi), above = false, dp, ts)
+                placeValue(c, unit.deg(series[loIdx]!!), paint, g, loIdx, g.yAt(unit.fromF(series[loIdx]!!), lo, hi), above = false, dp, ts, spots)
             }
         }
         if (showTemp) mark(idx.map { s.tempSeries.getOrNull(it) }, d.temp)
         if (showDew) mark(idx.map { s.dewSeries.getOrNull(it) }, d.dew)
     }
 
-    /** One extreme's value centred over its hour, above or below the point, clamped on-screen. */
+    /**
+     * One extreme's value centred over its hour, above or below the point, clamped on-screen. It
+     * crosses to the other side of the point, then slides along the hours, to stay off other labels.
+     */
     private fun placeValue(
         c: Canvas, text: String, paint: Paint, g: Geom, k: Int, atY: Float, above: Boolean, dp: Float, ts: Float,
+        spots: LabelSpots,
     ) {
-        val half = paint.measureText(text) / 2
-        val cx = g.xAt(k).coerceIn(g.x0 + half, g.x1 - half)
-        val y = (if (above) atY - 3f * dp else atY + 10f * dp * ts).coerceIn(g.top + 8f * dp * ts, g.bottom - 1f * dp)
-        c.drawText(text, cx, y, paint)
+        val width = paint.measureText(text)
+        fun boxAt(centre: Float, over: Boolean): RectF {
+            val cx = centre.coerceIn(g.x0 + width / 2, g.x1 - width / 2)
+            val y = (if (over) atY - 3f * dp else atY + 10f * dp * ts).coerceIn(g.top + 8f * dp * ts, g.bottom - 1f * dp)
+            return RectF(cx - width / 2, y + paint.ascent(), cx + width / 2, y + paint.descent())
+        }
+        val slides = listOf(0f, 1f, -1f, 2f, -2f, 3f, -3f)
+        val box = spots.claim(slides.flatMap { listOf(boxAt(g.xAt(k) + it * width, above), boxAt(g.xAt(k) + it * width, !above)) })
+        c.drawText(text, box.centerX(), box.bottom - paint.descent(), paint)
     }
 
     private fun drawTimeAxis(
