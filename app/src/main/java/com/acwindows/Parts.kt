@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -84,8 +85,8 @@ internal val ControlShape = RoundedCornerShape(8.dp)
 internal fun textDp(value: Float): Dp = (value * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
 
 @Composable
-internal fun Title(text: String, modifier: Modifier = Modifier, size: TextUnit = 20.sp) = Text(
-    text, modifier.semantics { heading() }, fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = size,
+internal fun Title(text: String, modifier: Modifier = Modifier, size: TextUnit = 19.sp, face: FontFamily = Ui) = Text(
+    text, modifier.semantics { heading() }, fontFamily = face, fontWeight = FontWeight.SemiBold, fontSize = size,
     lineHeight = size * 1.2f, color = Color(Skin.palette.ink), maxLines = 1, overflow = TextOverflow.Ellipsis,
 )
 
@@ -186,11 +187,12 @@ internal fun Section(title: String, note: String = "", content: @Composable Colu
 @Composable
 internal fun RowScope.Spring() = Box(Modifier.weight(1f))
 
-/** A hairline along the top edge, between rows of one card. */
+/** A line along the top edge, between rows of one card; [strong] where the open day meets its neighbours. */
 @Composable
-internal fun Modifier.topRule(): Modifier {
-    val color = Color(Skin.palette.line)
-    return drawBehind { drawRect(color, size = Size(size.width, 1.dp.toPx())) }
+internal fun Modifier.topRule(strong: Boolean = false): Modifier {
+    val color = Color(if (strong) Skin.palette.faint else Skin.palette.line)
+    val thickness = if (strong) 1.5.dp else 1.dp
+    return drawBehind { drawRect(color, size = Size(size.width, thickness.toPx())) }
 }
 
 @Composable
@@ -370,7 +372,7 @@ internal fun Notice(icon: Int, tint: Color, message: String, detail: String = ""
     Glyph(icon, null, 17.dp, tint)
     Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
         Text(
-            message, fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, color = Color(Skin.palette.ink),
+            message, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp, color = Color(Skin.palette.ink),
         )
         if (detail.isNotEmpty()) Caption(detail, maxLines = 3)
     }

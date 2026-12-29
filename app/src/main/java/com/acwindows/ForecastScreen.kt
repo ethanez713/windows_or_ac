@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.util.LocalePreferences
@@ -62,7 +64,7 @@ internal fun HomeHeader(
                 if (follows) mode.iconRes else R.drawable.ic_place, if (follows) mode.label else null, 15.dp,
                 Color(if (follows && mode != LocationProvider.LocationMode.LIVE) p.aqi else p.accent),
             )
-            Title(place.placeLabel)
+            Title(place.placeLabel, size = 20.sp, face = PlaceName)
         }
         val status = sourceStatus(ui, clock, online)
         Row(
@@ -71,7 +73,10 @@ internal fun HomeHeader(
             horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(Color(status.dot(p))))
-            Caption(status.text, color = Color(p.ink))
+            Column(Modifier.clearAndSetSemantics { contentDescription = status.spoken }) {
+                Data(status.text, size = 13.sp)
+                status.time?.let { Caption(it) }
+            }
         }
         IconAction(
             R.drawable.ic_refresh, if (ui.refreshing) "Refreshing" else "Refresh", if (ui.refreshing) Modifier.spinning() else Modifier,
@@ -90,16 +95,18 @@ private fun Modifier.spinning(): Modifier {
     return graphicsLayer { rotationZ = turn.value }
 }
 
-internal class SourceStatus(val text: String, val dot: Palette.() -> Int)
+internal class SourceStatus(val text: String, val time: String?, val spoken: String, val dot: Palette.() -> Int)
 
 internal fun sourceStatus(ui: AppUiState, clock: Clock, online: Boolean): SourceStatus {
-    val at = ui.updatedAtMs.takeIf { it > 0 }
-        ?.let { ", " + clock.full(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()) }.orEmpty()
+    val time = ui.updatedAtMs.takeIf { it > 0 }
+        ?.let { clock.full(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()) }
+    fun status(text: String, spoken: String = text, dot: Palette.() -> Int) =
+        SourceStatus(text, time, listOfNotNull(spoken, time?.let { "updated $it" }).joinToString(", "), dot)
     val c = ui.state?.consensus
-    if (ui.error != null) return SourceStatus((if (online) "not updated" else "offline") + at) { red }
-    if (c == null) return SourceStatus("loading") { faint }
+    if (ui.error != null) return status(if (online) "not updated" else "offline") { red }
+    if (c == null) return SourceStatus("loading", null, "loading") { faint }
     val total = maxOf(c.sourcesAttempted, c.sourcesOk.size + c.sourcesFailed.size)
-    return SourceStatus("${c.sourcesOk.size} of $total$at") {
+    return status("${c.sourcesOk.size}/$total", "${c.sourcesOk.size} of $total sources") {
         when {
             c.confidence == Confidence.CONFLICT -> hot
             c.confidence == Confidence.NONE -> red
@@ -164,8 +171,10 @@ internal fun ForecastWeeks(
                 Card {
                     week.days.forEachIndexed { i, day ->
                         val name = dayName(day.date, today)
-                        Column(if (i > 0) Modifier.topRule() else Modifier) {
-                            if (day.date == open) {
+                        val isOpen = day.date == open
+                        val besideOpen = isOpen || week.days.getOrNull(i - 1)?.date == open
+                        Column((if (isOpen) Modifier.background(Color(Skin.palette.open)) else Modifier).then(if (i > 0) Modifier.topRule(besideOpen) else Modifier)) {
+                            if (isOpen) {
                                 OpenDay(day, name, comfort, unit, cfg.clock, range.takeIf { day.date == today.toString() }) { toggle(day.date) }
                             } else {
                                 DayRow(day, name, comfort, unit, cfg.clock) { toggle(day.date) }
@@ -183,7 +192,7 @@ private fun WeekHeader(week: WeekBlock) = Row(
     Modifier.fillMaxWidth().heightIn(min = 26.dp).padding(horizontal = 4.dp),
     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
 ) {
-    Title(week.title, size = 17.sp)
+    Title(week.title, size = 16.sp)
     Caption(week.range)
 }
 

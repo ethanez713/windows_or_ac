@@ -7,10 +7,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.res.ResourcesCompat
 
-/** Screen, sheet, dialog and section titles, and attention messages. */
-val Heading = FontFamily(Font(R.font.piazzolla_semibold, FontWeight.SemiBold))
+/** The name of the place at the top of the home screen, and nothing else. */
+val PlaceName = FontFamily(Font(R.font.piazzolla_semibold, FontWeight.SemiBold))
 
-/** Labels, buttons and settings. */
+/** Titles, labels, buttons and settings. */
 val Ui = FontFamily(
     Font(R.font.barlow_regular, FontWeight.Normal),
     Font(R.font.barlow_medium, FontWeight.Medium),

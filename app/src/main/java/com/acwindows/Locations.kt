@@ -27,7 +27,7 @@ data class SavedLocation(
         get() = nickname ?: if (isCurrent) "Here" else placeLabel
 
     /** The place itself, ignoring any nickname — the header and the list's second line. */
-    val placeLabel: String get() = placeName ?: "$lat, $lon"
+    val placeLabel: String get() = placeName?.let(::shortPlace) ?: "$lat, $lon"
 }
 
 /**

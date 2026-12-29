@@ -22,9 +22,9 @@ internal fun openSpans(day: DayForecast, threshold: Double): List<OpenSpan> {
     return spans
 }
 
-/** "0–12 19–24", or "closed". */
+/** "0–12 19–24", or nothing for a day with no open hours. */
 internal fun spansShort(spans: List<OpenSpan>, clock: Clock): String =
-    if (spans.isEmpty()) "closed" else spans.joinToString(" ") { "${clock.short(it.start)}–${clock.short(it.end)}" }
+    spans.joinToString(" ") { "${clock.short(it.start)}–${clock.short(it.end)}" }
 
 /** "open 0 to 12, 19 to 24", "open all day" or "closed all day"; "rest of day" for a day cut at the present. */
 internal fun spansLong(day: DayForecast, spans: List<OpenSpan>, clock: Clock): String {

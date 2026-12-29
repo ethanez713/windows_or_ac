@@ -24,7 +24,7 @@ class DayTextTest {
     @Test fun wholeDaysSaySo() {
         assertEquals("open all day", long(day((0..23).toSet())))
         assertEquals("closed all day", long(day(emptySet())))
-        assertEquals("closed", spansShort(emptyList(), Clock.H24))
+        assertEquals("", spansShort(emptyList(), Clock.H24))
         assertEquals("open rest of day", long(day((0..23).toSet(), hours = 15..23)))
         assertEquals("closed rest of day", long(day(emptySet(), hours = 15..23)))
     }
