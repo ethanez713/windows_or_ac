@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +40,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -58,9 +61,11 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -294,18 +299,23 @@ internal fun ValueSlider(
     Data(text, Modifier.width(textDp(valueWidth)), align = TextAlign.End)
 }
 
-/** A bordered box to type in. */
+/** A bordered box to type in. [focusFirst] is for a dialog that exists only to be typed in. */
 @Composable
 internal fun Field(
     value: String, onValue: (String) -> Unit, label: String, modifier: Modifier = Modifier, hint: String = "",
     keyboard: KeyboardOptions = KeyboardOptions.Default, actions: KeyboardActions = KeyboardActions.Default,
     transform: VisualTransformation = VisualTransformation.None, leading: Int? = null, enabled: Boolean = true,
-    trailing: @Composable () -> Unit = {},
+    focusFirst: Boolean = false, trailing: @Composable () -> Unit = {},
 ) {
     var focused by remember { mutableStateOf(false) }
+    // Holds the cursor, which starts after what is already there.
+    var edit by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    if (edit.text != value) edit = TextFieldValue(value, TextRange(value.length))
+    val focus = remember { FocusRequester() }
+    if (focusFirst) LaunchedEffect(Unit) { focus.requestFocus() }
     val p = Skin.palette
     BasicTextField(
-        value, onValue, modifier.onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label },
+        edit, { edit = it; if (it.text != value) onValue(it.text) }, modifier.focusRequester(focus).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label },
         enabled = enabled, singleLine = true, keyboardOptions = keyboard, keyboardActions = actions, visualTransformation = transform,
         textStyle = LocalTextStyle.current.merge(TextStyle(color = Color(p.ink), fontSize = 15.sp, lineHeight = 20.sp)),
         cursorBrush = SolidColor(Color(p.accent)),

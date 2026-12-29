@@ -292,7 +292,7 @@ internal fun NicknameDialog(loc: SavedLocation, onDismiss: () -> Unit, onSave: (
     CardDialog("Nickname for ${if (loc.isCurrent) "Here" else loc.placeLabel}", onDismiss) {
         Field(
             text, { text = it.take(Locations.NICKNAME_MAX) }, "Nickname", Modifier.fillMaxWidth(), hint = "Home, Lake, Office",
-            keyboard = KeyboardOptions(imeAction = ImeAction.Done), actions = KeyboardActions(onDone = { onSave(text) }),
+            keyboard = KeyboardOptions(imeAction = ImeAction.Done), actions = KeyboardActions(onDone = { onSave(text) }), focusFirst = true,
         ) { Caption("${text.length}/${Locations.NICKNAME_MAX}", Modifier.padding(end = 10.dp)) }
         Caption("blank goes back to ${if (loc.isCurrent) "Here" else loc.placeLabel}", maxLines = 2)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

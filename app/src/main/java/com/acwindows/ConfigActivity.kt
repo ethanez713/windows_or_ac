@@ -363,7 +363,7 @@ internal fun KeyDialog(key: SecretsStore.Key, saved: String, onDismiss: () -> Un
             text, { text = it }, "Key", Modifier.fillMaxWidth(), hint = "paste the key",
             keyboard = KeyboardOptions(autoCorrect = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             actions = KeyboardActions(onDone = { onSave(text) }),
-            transform = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+            transform = if (shown) VisualTransformation.None else PasswordVisualTransformation(), focusFirst = true,
         ) {
             IconAction(if (shown) R.drawable.ic_hide else R.drawable.ic_show, if (shown) "Hide the key" else "Show the key") { shown = !shown }
         }
