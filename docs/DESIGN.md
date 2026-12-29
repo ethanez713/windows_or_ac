@@ -22,6 +22,8 @@ disagree, density wins, down to the floors: 40 dp for anything tapped, 4.5:1 for
 - **A label never crosses a curve or another label.** `PlotLabels.kt` places them and
   `PlotLabelsTest` holds it to that. A label with no clear spot is left out; its number is
   still in the readout.
+- **The hour under the finger is also labelled on the graph**: temperature, dew point and rain,
+  beside its line. Other labels give way to these.
 - **One readout line follows the finger.** It names every value of the hour touched, so
   nothing on the plot needs a tooltip.
 - The app and the widget share one painter. A small widget keeps only the 60° and 80° lines.

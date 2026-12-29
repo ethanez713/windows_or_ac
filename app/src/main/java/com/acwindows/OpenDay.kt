@@ -2,6 +2,7 @@ package com.acwindows
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -191,8 +192,9 @@ private fun GraphCanvas(
 }
 
 /**
- * Tap or drag sideways to pick the hour under the finger. The sideways drag is consumed, so it
- * neither scrolls nor switches place; a vertical one passes through to the list.
+ * Tap, hold or drag sideways to pick the hour under the finger. The sideways drag is consumed, so it
+ * neither scrolls nor switches place; a vertical one passes through to the list, unless the
+ * finger has held first.
  *
  * [onPick] is read when a touch lands, not captured when the handler starts: `pointerInput`
  * keeps its first lambda, and a data refresh replaces the state behind it. Size is a key
@@ -205,6 +207,12 @@ private fun Modifier.scrub(n: Int, onPick: (Int) -> Unit): Modifier = composed {
     onSizeChanged { box = it }
         .pointerInput(n, box) {
             if (box.width > 0) detectTapGestures { pick(indexAt(it.x)) }
+        }
+        .pointerInput(n, box) {
+            if (box.width > 0) detectDragGesturesAfterLongPress(onDragStart = { pick(indexAt(it.x)) }) { change, _ ->
+                pick(indexAt(change.position.x))
+                change.consume()
+            }
         }
         .pointerInput(n, box) {
             if (box.width > 0) detectHorizontalDragGestures(onDragStart = { pick(indexAt(it.x)) }) { change, _ ->

@@ -186,11 +186,12 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
     fun tempLabels(
         c: Canvas, plot: TempPlot, comfort: Comfort, unit: TempUnit, levels: List<Int>, valueSp: Float, scaleSp: Float, nameDew: Boolean,
         reserved: List<Box> = emptyList(), now: Box? = null,
+        held: Int? = null,
     ) {
         fun face(ink: Ink) = if (ink == Ink.SCALE) type.medium else type.bold
         fun size(ink: Ink) = if (ink == Ink.SCALE) scaleSp else valueSp
         labelTemps(
-            plot, levels, TEMP_STROKE * dp, 2.5f * dp, 4 * dp, nameDew, reserved, now,
+            plot, levels, TEMP_STROKE * dp, 2.5f * dp, 4 * dp, nameDew, reserved, now, held,
         ) { text, ink -> width(text, size(ink), face(ink)) to capHeight(size(ink)) }.forEach { l ->
             val color = when (l.ink) {
                 Ink.TEMP -> palette.temperatureInk(unit.toF(l.value), comfort)

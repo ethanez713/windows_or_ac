@@ -40,7 +40,7 @@ internal class DayGraph(
     fun draw(c: Canvas, sel: Int?) {
         val cursor = sel?.let(cells::centre) ?: nowPosition?.let { it * cells.cell }
         drawScore(c)
-        at(c, tempTop) { drawTemps(c, cursor) }
+        at(c, tempTop) { drawTemps(c, sel, cursor) }
         strips.forEachIndexed { i, strip -> at(c, stripsTop + i * (stripHeight + STRIP_GAP * dp)) { drawStrip(c, strip, sel, cursor) } }
         at(c, rainTop) { drawRain(c, sel, cursor) }
         cursor?.let { g.upright(c, it, 0f, scoreHeight, palette.ink, CURSOR_DP) }
@@ -67,7 +67,39 @@ internal class DayGraph(
         g.scoreBars(c, points, comfort, cells, 0f, scoreHeight, SCORE_FULL * dp, nowIndex)
     }
 
-    private fun drawTemps(c: Canvas, cursor: Float?) {
+    /** A held hour's [value] beside its line, on whichever side has room. */
+    private class Held(val text: String, val ink: Int, val box: Box)
+
+    private fun held(text: String, ink: Int, cursor: Float, top: Float): Held {
+        val w = g.width(text, VALUE_SP, g.type.bold)
+        val right = cursor + HELD_GAP * dp
+        val left = if (right + w <= width - 2 * dp) right else cursor - HELD_GAP * dp - w
+        return Held(text, ink, Box(left, top, left + w, top + g.capHeight(VALUE_SP)))
+    }
+
+    private fun write(c: Canvas, held: Held) =
+        g.text(c, held.text, held.box.left, held.box.bottom, VALUE_SP, g.type.bold, held.ink, halo = palette.day)
+
+    /** Temperature over dew point, each level with its curve unless that would stack them on one another. */
+    private fun heldReadings(sel: Int, cursor: Float): List<Held> {
+        val p = points[sel]
+        val h = g.capHeight(VALUE_SP)
+        val edge = 3 * dp
+        val apart = h + 5 * dp
+        fun topAt(v: Double) = (plot.y(v) - h / 2).coerceIn(edge, tempHeight - h - edge)
+        var temp = plot.temps[sel]?.let(::topAt)
+        var dew = plot.dews[sel]?.let(::topAt)
+        if (temp != null && dew != null && dew - temp < apart) {
+            temp = ((temp + dew - apart) / 2).coerceIn(edge, tempHeight - h - edge - apart)
+            dew = temp + apart
+        }
+        return listOfNotNull(
+            temp?.let { held(unit.deg(p.tempF!!), palette.temperatureInk(p.tempF, comfort), cursor, it) },
+            dew?.let { held(unit.deg(p.dewPointF!!), palette.dewInk, cursor, it) },
+        )
+    }
+
+    private fun drawTemps(c: Canvas, sel: Int?, cursor: Float?) {
         g.ground(c, points, cells, 0f, tempHeight)
         if (plot.isEmpty) {
             message(c, "no temperature readings", tempHeight)
@@ -80,7 +112,9 @@ internal class DayGraph(
         cursor?.let { g.upright(c, it, 0f, tempHeight, palette.ink, CURSOR_DP) }
         g.dewPoint(c, plot, points, comfort)
         g.temperature(c, plot, points, comfort)
-        g.tempLabels(c, plot, comfort, unit, levels, VALUE_SP, SCALE_SP, nameDew = true, now = nowLine(tempHeight))
+        val readings = if (sel != null && cursor != null) heldReadings(sel, cursor) else emptyList()
+        g.tempLabels(c, plot, comfort, unit, levels, VALUE_SP, SCALE_SP, nameDew = true, reserved = readings.map { it.box }, now = nowLine(tempHeight), held = sel)
+        readings.forEach { write(c, it) }
     }
 
     /** One running value as a bar along the day, its name at the left and a reading at its hour. */
@@ -143,12 +177,19 @@ internal class DayGraph(
         columns.forEach(spots::avoid)
         nowLine(rainHeight)?.let(spots::avoid)
         spots.avoidLevel(rainHeight / 2)
+        val held = if (sel != null && cursor != null && (points[sel].precipProb != null || points[sel].precipIn != null)) {
+            val h = g.capHeight(VALUE_SP)
+            val summit = rainHeight - ((points[sel].precipProb ?: 0.0) / 100).toFloat() * rainHeight
+            val ink = if (isStorm(points[sel])) palette.storm else palette.rainInk
+            held(rainText(points[sel]), ink, cursor, (summit - h / 2).coerceIn(3 * dp, rainHeight - h - 3 * dp))
+        } else null
+        held?.let { spots.avoid(it.box) }
         val wet = points.indices.filter { hasRain(points[it]) }
         if (points.all { it.precipProb == null && it.precipIn == null }) {
             message(c, "no rain readings", rainHeight)
         } else if (wet.isEmpty()) {
-            message(c, "no rain in ${(points.size * stepMinutes + 59) / 60} h", rainHeight)
-        } else {
+            if (held == null) message(c, "no rain in ${(points.size * stepMinutes + 59) / 60} h", rainHeight)
+        } else if (held == null || sel != wet.maxWith(compareBy({ points[it].precipProb ?: 0.0 }, { points[it].precipIn ?: 0.0 }))) {
             val peak = wet.maxWith(compareBy({ points[it].precipProb ?: 0.0 }, { points[it].precipIn ?: 0.0 }))
             val text = rainText(points[peak])
             val w = g.width(text, VALUE_SP, g.type.bold)
@@ -170,6 +211,7 @@ internal class DayGraph(
         }
         scaleLabel(c, spots, "rain 100%", 0f)
         scaleLabel(c, spots, "50%", rainHeight / 2)
+        held?.let { write(c, it) }
     }
 
     private fun scaleLabel(c: Canvas, spots: PlotLabels, text: String, y: Float) {
@@ -211,6 +253,7 @@ internal class DayGraph(
         /** Keeps a bar's round ends off the card's edge; its hours still line up with the axis. */
         private const val STRIP_INSET = 5f
         private const val CURSOR_DP = 1.2f
+        private const val HELD_GAP = 5f
         private const val SLIDES = 40
 
         private fun stripHeight(g: GraphPainter) = maxOf(12 * g.dp, g.capHeight(STRIP_SP) + 4 * g.dp)

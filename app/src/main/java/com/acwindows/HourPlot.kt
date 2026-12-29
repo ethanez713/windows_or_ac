@@ -83,7 +83,7 @@ internal typealias Measure = (text: String, ink: Ink) -> Pair<Float, Float>
  */
 internal fun labelTemps(
     plot: TempPlot, levels: List<Int>, strokePx: Float, gapPx: Float, insetPx: Float, nameDew: Boolean,
-    reserved: List<Box> = emptyList(), now: Box? = null, measure: Measure,
+    reserved: List<Box> = emptyList(), now: Box? = null, held: Int? = null, measure: Measure,
 ): List<PlotLabel> {
     val spots = PlotLabels(plot.width, plot.height, gapPx)
     (reserved + listOfNotNull(now)).forEach(spots::avoid)
@@ -96,6 +96,7 @@ internal fun labelTemps(
         val top = known.maxByOrNull { values[it]!! } ?: return
         val bottom = known.minByOrNull { values[it]!! }!!
         fun mark(i: Int, above: Boolean, prefix: String) {
+            if (i == held) return
             val text = "$prefix${values[i]!!.roundToInt()}°"
             val (w, h) = measure(text, ink)
             spots.claim(spots.around(Pt(plot.cells.centre(i), plot.y(values[i]!!)), w, h, above))
