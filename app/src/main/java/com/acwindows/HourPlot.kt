@@ -83,10 +83,10 @@ internal typealias Measure = (text: String, ink: Ink) -> Pair<Float, Float>
  */
 internal fun labelTemps(
     plot: TempPlot, levels: List<Int>, strokePx: Float, gapPx: Float, insetPx: Float, nameDew: Boolean,
-    reserved: List<Box> = emptyList(), measure: Measure,
+    reserved: List<Box> = emptyList(), now: Box? = null, measure: Measure,
 ): List<PlotLabel> {
     val spots = PlotLabels(plot.width, plot.height, gapPx)
-    reserved.forEach(spots::avoid)
+    (reserved + listOfNotNull(now)).forEach(spots::avoid)
     (plot.curve(plot.temps) + plot.curve(plot.dews)).forEach { spots.avoidCurve(it.a, it.b, strokePx / 2) }
     levels.forEach { spots.avoidLevel(plot.y(it.toDouble())) }
     val labels = mutableListOf<PlotLabel>()
@@ -110,7 +110,7 @@ internal fun labelTemps(
     levels.forEach { v ->
         val text = "$v°"
         val (w, h) = measure(text, Ink.SCALE)
-        spots.claim(spots.beside(plot.y(v.toDouble()), w, h, insetPx))?.let { labels += PlotLabel(text, Ink.SCALE, it) }
+        spots.claim(spots.beside(plot.y(v.toDouble()), w, h, insetPx, clearOf = now))?.let { labels += PlotLabel(text, Ink.SCALE, it) }
     }
     return labels
 }

@@ -1,5 +1,7 @@
 package com.acwindows
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -28,12 +30,19 @@ class SampleActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         seed()
         scene = sceneOf(intent)
+        pinIfAsked(intent)
         setThemedContent { key(scene) { scene.content(::finish) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         scene = sceneOf(intent)
+    }
+
+    /** `--ez pin true` asks the launcher to place the widget, to look at it where it lives. */
+    private fun pinIfAsked(intent: Intent) {
+        if (!intent.getBooleanExtra("pin", false)) return
+        AppWidgetManager.getInstance(this).requestPinAppWidget(ComponentName(this, ForecastWidgetProvider::class.java), null, null)
     }
 
     private fun sceneOf(intent: Intent) = Scene.entries.firstOrNull { it.name == intent.getStringExtra("scene") } ?: Scene.HOME

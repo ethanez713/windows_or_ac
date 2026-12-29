@@ -75,6 +75,13 @@ class PlotLabelsTest {
         place(List(3) { 60.0 + it }, List(3) { 40.0 }, w = 150f, h = 60f)
     }
 
+    @Test fun anUprightAtTheLeftEdgePushesScaleLabelsPastIt() {
+        val now = Box(5f, 0f, 7f, 100f)
+        val spots = PlotLabels(400f, 100f, 2f).apply { avoid(now) }
+        val box = spots.claim(spots.beside(50f, 30f, 9f, 4f, clearOf = now))!!
+        assertTrue(box.left > 7f && box.left < 40f)
+    }
+
     @Test fun aScaleLabelKeptBelowItsLineTriesBothSidesFirst() {
         val spots = PlotLabels(400f, 100f, 2f)
         spots.avoid(Box(0f, 52f, 60f, 100f))

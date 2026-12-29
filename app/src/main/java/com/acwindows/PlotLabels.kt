@@ -72,9 +72,12 @@ internal class PlotLabels(private val width: Float, private val height: Float, p
         return found.sortedBy { it.cost }.map { it.box }
     }
 
-    /** Boxes riding just above or below a gridline, at the left edge and then the right. */
-    fun beside(y: Float, w: Float, h: Float, inset: Float, belowFirst: Boolean = false): List<Box> =
-        listOf(inset, (width - w - inset).coerceAtLeast(inset)).flatMap { left ->
+    /**
+     * Boxes riding just above or below a gridline, at the left edge and then the right. An
+     * upright standing too near the left edge to pass a label, [clearOf], moves the left ones past it.
+     */
+    fun beside(y: Float, w: Float, h: Float, inset: Float, belowFirst: Boolean = false, clearOf: Box? = null): List<Box> =
+        listOf(if (clearOf != null && clearOf.left < inset + w + gap && clearOf.right > 0f) clearOf.right + inset else inset, (width - w - inset).coerceAtLeast(inset)).flatMap { left ->
             listOf(Box(left, y - gap - h, left + w, y - gap), Box(left, y + gap, left + w, y + gap + h))
         }.let { if (belowFirst) it.sortedByDescending(Box::top) else it }
 

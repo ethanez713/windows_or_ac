@@ -84,7 +84,7 @@ internal class DayGraph(
             heightAt(plot.temps, x)?.let { g.dot(c, x, it, 4f, palette.hot) }
             heightAt(plot.dews, x)?.let { g.dot(c, x, it, 4f, palette.dew) }
         }
-        g.tempLabels(c, plot, levels, VALUE_SP, SCALE_SP, nameDew = true, reserved = listOfNotNull(nowLine(tempHeight)))
+        g.tempLabels(c, plot, levels, VALUE_SP, SCALE_SP, nameDew = true, now = nowLine(tempHeight))
     }
 
     private fun heightAt(values: List<Double?>, x: Float): Float? =
@@ -173,7 +173,7 @@ internal class DayGraph(
     private fun scaleLabel(c: Canvas, spots: PlotLabels, text: String, y: Float) {
         val w = g.width(text, SCALE_SP, g.type.medium)
         val h = g.capHeight(SCALE_SP)
-        val box = spots.claim(spots.beside(y, w, h, 4 * dp, belowFirst = true)) ?: return
+        val box = spots.claim(spots.beside(y, w, h, 4 * dp, belowFirst = true, clearOf = nowLine(rainHeight))) ?: return
         g.text(c, text, box.left, box.bottom, SCALE_SP, g.type.medium, palette.muted, halo = palette.night)
     }
 

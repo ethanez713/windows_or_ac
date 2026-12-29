@@ -74,6 +74,8 @@ every state, including the ones that need something to go wrong:
 adb shell am start -n com.acwindows.sample/com.acwindows.SampleActivity -e scene OFFLINE
 ```
 
+Add `--ez pin true` to have the launcher offer the widget.
+
 `SceneShots` draws the same scenes to PNGs without a device:
 
 ```bash

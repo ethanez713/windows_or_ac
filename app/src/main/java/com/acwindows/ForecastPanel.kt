@@ -114,8 +114,7 @@ object ForecastPanel {
             val plot = tempPlotOf(
                 points, unit, w, height, 8 * dp + g.capHeight(TEXT_SP) / 2, widget.showTemp, widget.showDew,
             )
-            val step = if (roomy) unit.gridStep else unit.gridStep * 2
-            val levels = plot.levels(step, g.capHeight(TEXT_SP) + 8 * dp)
+            val levels = levelsOf(plot, height)
             levels.forEach { g.level(c, plot.y(it.toDouble()), w, palette.line) }
             val columns = if (!widget.showRain) emptyList() else g.rainColumns(c, points, 60, cells, height, height, alpha = 0.6f) { p ->
                 hasRain(p) && !(widget.hideUnlikelyRain && (p.precipProb ?: 0.0) < comfort.rainProbIdeal && (p.precipIn ?: 0.0) <= 0)
@@ -123,8 +122,18 @@ object ForecastPanel {
             if (widget.showDew) g.dewPoint(c, plot, points, comfort)
             if (widget.showTemp) g.temperature(c, plot, points, comfort, widthDp = 2.4f)
             val rainLabel = if (columns.isEmpty()) null else drawRainPeak(height, plot)
-            g.tempLabels(c, plot, levels, TEXT_SP, TEXT_SP, nameDew = false, reserved = listOfNotNull(rainLabel))
+            g.tempLabels(c, plot, levels, TEXT_SP, TEXT_SP, nameDew = false, reserved = listOfNotNull(rainLabel), now = nowLine(height))
         }
+
+        /** A small widget has room for two lines, the mild and the hot; a day that reaches neither gets round ones. */
+        private fun levelsOf(plot: TempPlot, height: Float): List<Int> {
+            val spacing = g.capHeight(TEXT_SP) + 8 * dp
+            if (roomy) return plot.levels(unit.gridStep, spacing)
+            val landmarks = if (unit == TempUnit.F) listOf(60, 80) else listOf(15, 25)
+            return landmarks.filter { plot.y(it.toDouble()) in 0f..height }.ifEmpty { plot.levels(unit.gridStep * 2, spacing) }
+        }
+
+        private fun nowLine(height: Float) = Box(nowPosition * cells.cell - dp, 0f, nowPosition * cells.cell + dp, height)
 
         /** The wettest hour's chance and depth, standing on the plot's floor by its column. */
         private fun drawRainPeak(height: Float, plot: TempPlot): Box? {
@@ -132,6 +141,7 @@ object ForecastPanel {
             val text = rainText(peak)
             val spots = PlotLabels(w, height, 2.5f * dp)
             (plot.curve(plot.temps) + plot.curve(plot.dews)).forEach { spots.avoidCurve(it.a, it.b, 1.5f * dp) }
+            spots.avoid(nowLine(height))
             val textW = g.width(text, TEXT_SP, g.type.bold)
             val summit = height - ((peak.precipProb ?: 0.0) / 100).toFloat() * height
             val at = Pt(cells.centre(points.indexOf(peak)), summit)
@@ -183,7 +193,7 @@ object ForecastPanel {
             now.cloudPct?.let { add("cloud ${it.roundToInt()}%" to palette.muted) }
         }
 
-        private fun timeOf(ms: Long) = clock.full(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalTime())
+        private fun timeOf(ms: Long) = clock.compact(minutesOf(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDateTime().toString()))
 
         private fun drawAxis(height: Float) {
             val baseline = h - (height - g.capHeight(TEXT_SP)) / 2
