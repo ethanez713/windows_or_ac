@@ -72,7 +72,7 @@ internal class TempPlot(
 
 internal enum class Ink { TEMP, DEW, SCALE }
 
-internal class PlotLabel(val text: String, val ink: Ink, val box: Box)
+internal class PlotLabel(val text: String, val value: Double, val ink: Ink, val box: Box)
 
 /** Width and height of a label's glyphs, so placement can be tested without a canvas. */
 internal typealias Measure = (text: String, ink: Ink) -> Pair<Float, Float>
@@ -99,7 +99,7 @@ internal fun labelTemps(
             val text = "$prefix${values[i]!!.roundToInt()}°"
             val (w, h) = measure(text, ink)
             spots.claim(spots.around(Pt(plot.cells.centre(i), plot.y(values[i]!!)), w, h, above))
-                ?.let { labels += PlotLabel(text, ink, it) }
+                ?.let { labels += PlotLabel(text, values[i]!!, ink, it) }
         }
         mark(top, above = true, name)
         if (values[bottom]!!.roundToInt() != values[top]!!.roundToInt()) mark(bottom, above = false, "")
@@ -110,7 +110,7 @@ internal fun labelTemps(
     levels.forEach { v ->
         val text = "$v°"
         val (w, h) = measure(text, Ink.SCALE)
-        spots.claim(spots.beside(plot.y(v.toDouble()), w, h, insetPx, clearOf = now))?.let { labels += PlotLabel(text, Ink.SCALE, it) }
+        spots.claim(spots.beside(plot.y(v.toDouble()), w, h, insetPx, clearOf = now))?.let { labels += PlotLabel(text, v.toDouble(), Ink.SCALE, it) }
     }
     return labels
 }

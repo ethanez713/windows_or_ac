@@ -26,8 +26,9 @@ object ForecastPanel {
     private const val ROOMY_HEIGHT = 140f
 
     private const val HEADER_H = 24f
-    private const val STRIP_H = 5f
-    private const val STRIP_GAP = 2f
+    private const val STRIP_H = 7f
+    private const val STRIP_GAP = 3f
+    private const val STRIP_INSET = 6f
     private const val TEXT_SP = 12f
     private const val TAG_SP = 11f
     private const val GUTTER_EDGE = 7f
@@ -88,7 +89,7 @@ object ForecastPanel {
             strips.zip(tags).forEach { (strip, y) -> gutterText(strip.tag, y, TAG_SP, g.type.bold, strip.ink) }
             c.save()
             c.translate(gutter, 0f)
-            strips.zip(barTops).forEach { (strip, y) -> g.sweep(c, cells, y, barH, points.map(strip.color), palette.line) }
+            strips.zip(barTops).forEach { (strip, y) -> drawStrip(strip, y, barH) }
             g.upright(c, nowPosition * cells.cell, top, bottom, palette.ink, 1f)
             c.translate(0f, top)
             val scale = drawPlot(bottom - top)
@@ -103,18 +104,32 @@ object ForecastPanel {
             icon(R.drawable.ic_refresh, w - 20 * dp, h - 18 * dp, 12f, palette.muted)
         }
 
-        private class Strip(val tag: String, val ink: Int, val color: (ForecastPoint) -> Int?)
+        private inner class Strip(val tag: String, val ink: Int, val color: (ForecastPoint) -> Int?, val over: (top: Float, height: Float) -> Unit = { _, _ -> })
+
+        private val stripEnd get() = cells.width - STRIP_INSET * dp
+
+        private fun drawStrip(strip: Strip, top: Float, height: Float) =
+            g.sweep(c, cells, 0f, stripEnd, top, height, points.map(strip.color)) { strip.over(top, height) }
 
         private fun strips(): List<Strip> = buildList {
-            if (widget.showScore) add(Strip("WIN", palette.accentInk) { p ->
-                Tokens.withAlpha(g.scoreColor(p, comfort), if (p.score >= comfort.openScoreMin) 1f else 0.45f)
+            if (widget.showScore) add(Strip("WIN", palette.accentInk, { g.scoreColor(it, comfort) }) { top, height ->
+                g.textureAlong(c, cells, points.map { conditionOf(it, comfort) }, 0f, stripEnd, top + height / 2, height * 0.8f)
             })
             if (roomy) {
-                if (widget.showAqi) add(Strip("AIR", palette.aqiInk) { p -> p.aqi?.let { palette.aqiRamp(it.toDouble()) } })
-                if (widget.showUv) add(Strip("UV", palette.uvInk) { p -> p.uvIndex?.let(palette::uvRamp) })
-                if (widget.showCloud) add(Strip("cld", palette.muted) { p -> p.cloudPct?.let(palette::cloudBand) })
+                if (widget.showAqi) add(Strip("AIR", palette.aqiInk, { p -> p.aqi?.let { palette.aqiRamp(it.toDouble()) } }))
+                if (widget.showUv) add(Strip("UV", palette.uvInk, { p -> p.uvIndex?.let(palette::uvRamp) }))
+                if (widget.showCloud) add(Strip("cld", palette.muted, { p -> p.cloudPct?.let { CloudRamp.sky(p.isDay) } }) { top, height ->
+                    at(top) { g.shape(c, g.clouds(cells, height, points.map { it.cloudPct }), CloudRamp.CLOUD) }
+                })
             }
         }.filter { strip -> points.any { strip.color(it) != null } }
+
+        private inline fun at(top: Float, block: () -> Unit) {
+            c.save()
+            c.translate(0f, top)
+            block()
+            c.restore()
+        }
 
         /** The column left of the graph that names the bars and carries the temperature scale. */
         private fun gutter(): Float {
@@ -139,13 +154,13 @@ object ForecastPanel {
             )
             val levels = levelsOf(plot, height)
             levels.forEach { g.level(c, plot.y(it.toDouble()), cells.width, palette.line) }
-            val columns = if (!widget.showRain) emptyList() else g.rainColumns(c, points, 60, cells, height, height, alpha = 0.6f) { p ->
+            val columns = if (!widget.showRain) emptyList() else g.rainColumns(c, points, 60, cells, height, height, alpha = 0.75f) { p ->
                 hasRain(p) && !(widget.hideUnlikelyRain && (p.precipProb ?: 0.0) < comfort.rainProbIdeal && (p.precipIn ?: 0.0) <= 0)
             }
             if (widget.showDew) g.dewPoint(c, plot, points, comfort)
             if (widget.showTemp) g.temperature(c, plot, points, comfort, widthDp = 2.4f)
             val rainLabel = if (columns.isEmpty()) null else drawRainPeak(height, plot)
-            g.tempLabels(c, plot, emptyList(), TEXT_SP, TEXT_SP, nameDew = false, reserved = listOfNotNull(rainLabel), now = nowLine(height))
+            g.tempLabels(c, plot, comfort, unit, emptyList(), TEXT_SP, TEXT_SP, nameDew = false, reserved = listOfNotNull(rainLabel), now = nowLine(height))
             return if (plot.temps.any { it != null } || plot.dews.any { it != null }) levels.map { "$it°" to plot.y(it.toDouble()) } else emptyList()
         }
 
@@ -181,8 +196,7 @@ object ForecastPanel {
         private fun drawHeader(height: Float) {
             val baseline = (height + g.capHeight(TEXT_SP + 1)) / 2 + dp
             val now = points.first()
-            val scoreInk = if (now.score >= comfort.openScoreMin) palette.accentInk
-                else limitingFactor(comfort, now)?.let { palette.ink(it, isTooCold(now.tempF, comfort)) } ?: palette.muted
+            val scoreInk = palette.ink(conditionOf(now, comfort))
             val score = now.score.roundToInt().toString()
             val facts = "${(s.tempF ?: now.tempF)?.let(unit::deg) ?: "no temp"}, "
             var x = w - 12 * dp - g.width(score, TEXT_SP + 1, g.type.bold)

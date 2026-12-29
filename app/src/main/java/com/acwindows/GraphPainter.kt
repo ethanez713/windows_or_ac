@@ -4,8 +4,11 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -17,6 +20,8 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
     private val cellFill = Paint()
     private val sweepFill = Paint(Paint.DITHER_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val textures = Textures()
+    private val capsule = Path()
     private val glyphs = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
 
     fun width(text: String, sizeSp: Float, face: Typeface): Float {
@@ -49,18 +54,59 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         c.drawRect(left.roundToInt().toFloat(), top, right.roundToInt().toFloat(), bottom, cellFill)
     }
 
-    /** One running value as a gradient through its hours' colours; it fades out where there is no reading. */
-    fun sweep(c: Canvas, cells: Cells, top: Float, height: Float, colors: List<Int?>, outline: Int) {
-        var last = colors.firstNotNullOfOrNull { it } ?: return
-        val hues = colors.map { hue -> hue?.also { last = it } ?: Tokens.withAlpha(last, 0f) }
-        sweepFill.shader = LinearGradient(
-            cells.centre(0), 0f, cells.centre(maxOf(1, hues.lastIndex)), 0f,
-            (hues + hues.takeIf { it.size == 1 }.orEmpty()).toIntArray(), null, Shader.TileMode.CLAMP,
-        )
-        c.drawRect(0f, top, cells.width, top + height, sweepFill)
-        stroke.color = outline
+    /**
+     * One running value as a capsule from [left] to [right], a gradient through its hours'
+     * colours. Where there is no reading it is bare track. [over] draws on it, inside its ends.
+     */
+    fun sweep(
+        c: Canvas, cells: Cells, left: Float, right: Float, top: Float, height: Float, colors: List<Int?>, over: () -> Unit = {},
+    ) {
+        val round = height / 2
+        bar(c, left, top, right, top + height, palette.alt, round)
+        sweepFill.shader = gradient(cells, colors) ?: return
+        c.drawRoundRect(left, top, right, top + height, round, round, sweepFill)
+        c.save()
+        capsule.rewind()
+        capsule.addRoundRect(RectF(left, top, right, top + height), round, round, Path.Direction.CW)
+        c.clipPath(capsule)
+        over()
+        c.restore()
+        stroke.color = palette.grid
         stroke.strokeWidth = 0.75f * dp
-        c.drawRect(0f, top, cells.width, top + height, stroke)
+        c.drawRoundRect(left, top, right, top + height, round, round, stroke)
+    }
+
+    /** Through each hour's colour at the middle of its cell, clear where an hour has none; null when none has. */
+    private fun gradient(cells: Cells, colors: List<Int?>): LinearGradient? {
+        var last = colors.firstNotNullOfOrNull { it } ?: return null
+        val hues = colors.map { hue -> hue?.also { last = it } ?: Tokens.withAlpha(last, 0f) }
+        val stops = hues.zipWithNext().flatMap { (a, b) -> (0 until BLEND_STEPS).map { Tokens.blend(a, b, it / BLEND_STEPS.toFloat()) } } + hues.last()
+        return LinearGradient(
+            cells.centre(0), 0f, cells.centre(maxOf(1, hues.lastIndex)), 0f,
+            (stops + stops.takeIf { it.size == 1 }.orEmpty()).toIntArray(), null, Shader.TileMode.CLAMP,
+        )
+    }
+
+    /** The clouds of a [CloudRamp], as one shape to draw over its sky. */
+    fun clouds(cells: Cells, height: Float, coverPct: List<Double?>) = Path().apply {
+        CloudRamp.halftone(cells, height, CLOUD_SPACING * dp, coverPct) { x, y, r -> addCircle(x, y, r, Path.Direction.CW) }
+    }
+
+    fun shape(c: Canvas, path: Path, color: Int) {
+        fill.color = color
+        c.drawPath(path, fill)
+    }
+
+    /** Each closed stretch's texture along a bar, wherever a whole mark fits inside it. */
+    fun textureAlong(c: Canvas, cells: Cells, conditions: List<Condition>, left: Float, right: Float, centreY: Float, size: Float) {
+        var x = left + size
+        while (x < right - size / 2) {
+            val here = conditions[cells.indexAt(x)]
+            if (conditions[cells.indexAt(x - size / 2)] == here && conditions[cells.indexAt(x + size / 2)] == here) {
+                textures.draw(c, here, x, centreY, size, palette.textureOn(palette.fill(here)))
+            }
+            x += size * 1.9f
+        }
     }
 
     fun bar(c: Canvas, left: Float, top: Float, right: Float, bottom: Float, color: Int, radius: Float = 0f) {
@@ -93,39 +139,82 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         }
     }
 
+    /** Orange, turning red toward the comfort settings' hot mark and ice blue toward the cold one. Outside the full-score band it carries that weather's texture. */
     fun temperature(c: Canvas, plot: TempPlot, points: List<ForecastPoint>, comfort: Comfort, widthDp: Float = TEMP_STROKE) {
+        val curve = plot.curve(plot.temps)
+        if (curve.isEmpty()) return
         stroke.strokeWidth = widthDp * dp
-        plot.curve(plot.temps).forEach { piece ->
-            val mid = midpoint(points[piece.from].tempF, points[piece.to].tempF) ?: return@forEach
-            stroke.color = tempLineArgb(mid, comfort, palette.hot, palette.ink)
-            c.drawLine(piece.a.x, piece.a.y, piece.b.x, piece.b.y, stroke)
+        stroke.color = Palette.BLACK
+        stroke.shader = gradient(plot.cells, points.map { p -> p.tempF?.let { temperatureColor(it, comfort) } })
+        c.drawPath(pathOf(curve), stroke)
+        stroke.shader = null
+        beads(c, plot, plot.temps) { i ->
+            points[i].tempF?.let { t ->
+                when {
+                    t > comfort.tempIdealF -> Condition.HOT to temperatureColor(t, comfort)
+                    t < comfort.tempMinIdealF -> Condition.COLD to temperatureColor(t, comfort)
+                    else -> null
+                }
+            }
         }
     }
 
-    /** Heavier where the dew point is outside the full-score band, which is where it costs the hour. */
+    fun temperatureColor(tempF: Double, comfort: Comfort): Int {
+        val toHot = 1 - (comfort.tempLineHotF - tempF) / TURN_F
+        val toCold = 1 - (tempF - comfort.tempLineColdF) / TURN_F
+        return if (toHot >= toCold) Tokens.blend(palette.hot, palette.red, toHot.coerceIn(0.0, 1.0).toFloat())
+            else Tokens.blend(palette.hot, palette.cold, toCold.coerceIn(0.0, 1.0).toFloat())
+    }
+
+    /** Dotted while the dew point is inside the full-score band; solid outside it, where it costs the hour. */
     fun dewPoint(c: Canvas, plot: TempPlot, points: List<ForecastPoint>, comfort: Comfort) {
+        val (outside, inside) = plot.curve(plot.dews).partition { piece ->
+            val mid = midpoint(points[piece.from].dewPointF, points[piece.to].dewPointF)
+            mid != null && (mid > comfort.dewPointIdealF || mid < comfort.dewPointMinIdealF)
+        }
         stroke.color = palette.dew
-        plot.curve(plot.dews).forEach { piece ->
-            val mid = midpoint(points[piece.from].dewPointF, points[piece.to].dewPointF) ?: return@forEach
-            val outside = mid > comfort.dewPointIdealF || mid < comfort.dewPointMinIdealF
-            stroke.strokeWidth = (if (outside) DEW_OUTSIDE_STROKE else DEW_STROKE) * dp
-            c.drawLine(piece.a.x, piece.a.y, piece.b.x, piece.b.y, stroke)
+        stroke.strokeWidth = DEW_STROKE * dp
+        stroke.pathEffect = DashPathEffect(floatArrayOf(0.8f * dp, 3.8f * dp), 0f)
+        c.drawPath(pathOf(inside), stroke)
+        stroke.pathEffect = null
+        c.drawPath(pathOf(outside), stroke)
+        beads(c, plot, plot.dews) { i -> if ((points[i].dewPointF ?: 0.0) > comfort.dewPointIdealF) Condition.HUMID to palette.dew else null }
+    }
+
+    private fun pathOf(pieces: List<CurvePiece>) = Path().apply {
+        pieces.forEachIndexed { i, piece ->
+            if (i == 0 || pieces[i - 1].b != piece.a) moveTo(piece.a.x, piece.a.y)
+            lineTo(piece.b.x, piece.b.y)
+        }
+    }
+
+    /** A texture's mark on a disc of its line's colour, every [BEAD_PITCH] or so along the hours [kind] names. */
+    private fun beads(c: Canvas, plot: TempPlot, values: List<Double?>, kind: (Int) -> Pair<Condition, Int>?) {
+        var last = -BEAD_PITCH * dp / 2
+        values.forEachIndexed { i, v ->
+            val x = plot.cells.centre(i)
+            if (v == null || x - last < BEAD_PITCH * dp || x + BEAD * dp > plot.width) return@forEachIndexed
+            val (condition, color) = kind(i) ?: return@forEachIndexed
+            last = x
+            fill.color = color
+            c.drawCircle(x, plot.y(v), BEAD * dp / 2, fill)
+            textures.draw(c, condition, x, plot.y(v), BEAD * dp * 0.68f, palette.textureOn(color))
         }
     }
 
     private fun midpoint(a: Double?, b: Double?) = if (a == null || b == null) null else (a + b) / 2
 
     fun tempLabels(
-        c: Canvas, plot: TempPlot, levels: List<Int>, valueSp: Float, scaleSp: Float, nameDew: Boolean,
+        c: Canvas, plot: TempPlot, comfort: Comfort, unit: TempUnit, levels: List<Int>, valueSp: Float, scaleSp: Float, nameDew: Boolean,
         reserved: List<Box> = emptyList(), now: Box? = null,
     ) {
         fun face(ink: Ink) = if (ink == Ink.SCALE) type.medium else type.bold
         fun size(ink: Ink) = if (ink == Ink.SCALE) scaleSp else valueSp
         labelTemps(
-            plot, levels, DEW_OUTSIDE_STROKE * dp, 2.5f * dp, 4 * dp, nameDew, reserved, now,
+            plot, levels, BEAD * dp, 2.5f * dp, 4 * dp, nameDew, reserved, now,
         ) { text, ink -> width(text, size(ink), face(ink)) to capHeight(size(ink)) }.forEach { l ->
             val color = when (l.ink) {
-                Ink.TEMP -> palette.hotInk
+                Ink.TEMP -> temperatureInk(l.value, comfort, unit)
                 Ink.DEW -> palette.dewInk
                 Ink.SCALE -> palette.muted
             }
@@ -133,31 +222,48 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         }
     }
 
-    /** The colour of one hour's score: open, or whatever holds it down. */
-    fun scoreColor(p: ForecastPoint, comfort: Comfort): Int {
-        if (p.score >= comfort.openScoreMin) return palette.accent
-        val factor = limitingFactor(comfort, p) ?: return palette.muted
-        val temp = p.tempF
-        if (factor != Factor.TEMP || temp == null) return palette.mark(factor)
-        return if (isTooCold(temp, comfort)) palette.cold else tempLineArgb(temp, comfort, palette.hot, palette.ink)
+    private fun temperatureInk(value: Double, comfort: Comfort, unit: TempUnit) = when {
+        value >= unit.fromF(comfort.tempLineHotF) -> palette.red
+        value <= unit.fromF(comfort.tempLineColdF) -> palette.coldInk
+        else -> palette.hotInk
     }
 
+    /** The colour of one hour's score: open, or whatever holds it down. */
+    fun scoreColor(p: ForecastPoint, comfort: Comfort): Int =
+        palette.fill(conditionOf(p, comfort), veryHot = (p.tempF ?: 0.0) >= comfort.tempLineHotF)
+
+    /** A closed hour is never shorter than its own texture, so the reason shows even at a score of 0. */
     fun scoreBars(
-        c: Canvas, points: List<ForecastPoint>, comfort: Comfort, cells: Cells, top: Float, height: Float,
-        full: Float, nowIndex: Int, closedAlpha: Float = 1f,
+        c: Canvas, points: List<ForecastPoint>, comfort: Comfort, cells: Cells, top: Float, height: Float, full: Float, nowIndex: Int,
     ) {
-        val gap = minOf(0.7f * dp, cells.cell * 0.15f)
-        points.forEachIndexed { i, p ->
-            val tall = maxOf(4 * dp, (p.score / 100).toFloat() * full)
-            val alpha = when {
-                i < nowIndex -> PAST_ALPHA
-                p.score >= comfort.openScoreMin -> 1f
-                else -> closedAlpha
-            }
-            bar(
-                c, cells.left(i) + gap, top + height - tall, cells.left(i + 1) - gap, top + height,
-                Tokens.withAlpha(scoreColor(p, comfort), alpha), 1.2f * dp,
-            )
+        val gap = minOf(dp, cells.cell * 0.13f)
+        val wide = cells.cell - 2 * gap
+        val floor = minOf(wide, TEXTURE_MAX * dp) + 2 * dp
+        val conditions = points.map { conditionOf(it, comfort) }
+        val bars = points.mapIndexed { i, p ->
+            val tall = maxOf(floor, (p.score / 100).toFloat() * full)
+            Box(cells.left(i) + gap, top + height - tall, cells.left(i + 1) - gap, top + height)
+        }
+        fun alphaAt(i: Int) = if (i < nowIndex) PAST_ALPHA else 1f
+        bars.forEachIndexed { i, b -> bar(c, b.left, b.top, b.right, b.bottom, Tokens.withAlpha(scoreColor(points[i], comfort), alphaAt(i)), minOf(wide / 2, 3 * dp)) }
+
+        val perMark = ceil(TEXTURE_MIN * dp / wide).toInt()
+        bars.indices.chunked(perMark).forEach { hours ->
+            val condition = conditions[hours.first()]
+            if (hours.size < perMark || hours.any { conditions[it] != condition }) return@forEach
+            val ink = Tokens.withAlpha(palette.textureOn(scoreColor(points[hours.first()], comfort)), alphaAt(hours.first()))
+            stack(c, condition, Box(bars[hours.first()].left, hours.maxOf { bars[it].top }, bars[hours.last()].right, top + height), ink)
+        }
+    }
+
+    /** [condition]'s mark repeated up [box] from its foot, as many as fit whole. */
+    private fun stack(c: Canvas, condition: Condition, box: Box, ink: Int) {
+        val size = minOf(box.right - box.left, TEXTURE_MAX * dp) * 0.8f
+        val pitch = size * 1.3f
+        var y = box.bottom - pitch / 2 - 0.5f * dp
+        while (y - size / 2 >= box.top) {
+            textures.draw(c, condition, (box.left + box.right) / 2, y, size, ink)
+            y -= pitch
         }
     }
 
@@ -169,16 +275,29 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         val wide = maxOf(2 * dp, cells.cell * 0.86f * Tokens.rainWidth((p.precipIn ?: 0.0) * 60 / stepMinutes))
         val tall = maxOf(2 * dp, ((p.precipProb ?: 0.0) / 100).toFloat() * full)
         val box = Box(cells.centre(i) - wide / 2, bottom - tall, cells.centre(i) + wide / 2, bottom)
-        bar(c, box.left, box.top, box.right, box.bottom, Tokens.withAlpha(if (isStorm(p)) palette.storm else palette.rain, alpha))
+        val condition = if (isStorm(p)) Condition.STORM else Condition.RAIN
+        val color = palette.fill(condition)
+        bar(c, box.left, box.top, box.right, box.bottom, Tokens.withAlpha(color, alpha), minOf(wide / 2, 2 * dp))
+        if (wide >= TEXTURE_MIN * dp) stack(c, condition, box, Tokens.withAlpha(palette.textureOn(color), alpha))
         box
     }
 
     private companion object {
         const val CAP_HEIGHT = 0.71f
         const val TEMP_STROKE = 2.6f
-        const val DEW_STROKE = 2f
-        const val DEW_OUTSIDE_STROKE = 3f
-        const val PAST_ALPHA = 0.42f
+        const val DEW_STROKE = 2.2f
+        const val PAST_ALPHA = 0.5f
+        const val BLEND_STEPS = 4
+        const val CLOUD_SPACING = 2.4f
+
+        /** The line starts to turn this many degrees short of its hot or cold mark. */
+        const val TURN_F = 8.0
+        const val BEAD = 9f
+        const val BEAD_PITCH = 38f
+
+        /** The widths of bar, in dp, a texture fills: under the first it cannot be made out. */
+        const val TEXTURE_MIN = 5f
+        const val TEXTURE_MAX = 10f
     }
 }
 

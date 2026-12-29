@@ -17,17 +17,16 @@ import org.robolectric.shadows.ShadowChoreographer
 import java.io.File
 import java.time.Duration
 
-/** Draws every sample scene to a PNG in the folder named by ACW_SHOTS; without it, does nothing. */
+/** Draws every sample scene, in each look ACW_LOOK lists, to a PNG in the folder named by ACW_SHOTS; without it, does nothing. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [34])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-internal class SceneShots(private val scene: Scene) {
+internal class SceneShots(private val scene: Scene, private val look: String) {
     @Test fun draw() {
         val out = System.getenv("ACW_SHOTS")
         assumeTrue(out != null)
         val only = System.getenv("ACW_SCENES")?.split(",")
         assumeTrue(only == null || scene.name in only)
-        val look = System.getenv("ACW_LOOK") ?: "dark"
         RuntimeEnvironment.setQualifiers(
             (if ("land" in look) "w891dp-h411dp-land" else "w411dp-h891dp-port") + (if ("light" in look) "-notnight" else "-night") + "-xhdpi",
         )
@@ -69,7 +68,7 @@ internal class SceneShots(private val scene: Scene) {
     }
 
     companion object {
-        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
-        fun scenes() = Scene.entries.map { arrayOf<Any>(it) }
+        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
+        fun scenes() = (System.getenv("ACW_LOOK") ?: "dark").split(",").flatMap { look -> Scene.entries.map { arrayOf<Any>(it, look) } }
     }
 }

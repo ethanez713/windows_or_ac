@@ -15,6 +15,8 @@ class Palette(
     val dark: Boolean,
     val bg: Int,
     val panel: Int,
+    /** The ground of the day that is open, set apart from the days around it. */
+    val open: Int,
     val alt: Int,
     val line: Int,
     val grid: Int,
@@ -31,6 +33,8 @@ class Palette(
     val accent: Int,
     val onAccent: Int,
     val accentBg: Int,
+    /** An open hour. In light mode it is brighter than [accent], which has to carry white text. */
+    val window: Int = accent,
     val hot: Int,
     val cold: Int,
     val dew: Int,
@@ -48,12 +52,21 @@ class Palette(
     val aqiInk: Int = aqi,
     val uvInk: Int = uv,
 ) {
-    fun mark(factor: Factor, cold: Boolean = false): Int = when (factor) {
-        Factor.TEMP -> if (cold) this.cold else hot
-        Factor.DEW -> dew
-        Factor.AQI -> aqi
-        Factor.RAIN -> rain
+    /** An hour's colour. [veryHot] is past the temperature the line itself turns red at. */
+    fun fill(condition: Condition, veryHot: Boolean = false): Int = when (condition) {
+        Condition.OPEN -> window
+        Condition.HOT -> if (veryHot) red else hot
+        Condition.COLD -> cold
+        Condition.HUMID, Condition.DRY -> dew
+        Condition.SMOKY -> aqi
+        Condition.RAIN -> rain
+        Condition.STORM -> storm
+        Condition.UNKNOWN -> faint
     }
+
+    /** The colour a texture is drawn in: white where it shows, else a deep shade of the fill. */
+    fun textureOn(fill: Int): Int =
+        if (Tokens.contrastRatio(WHITE, fill) >= MIN_TEXTURE_CONTRAST) WHITE else Tokens.mix(fill, BLACK, 0.7f)
 
     fun ink(factor: Factor, cold: Boolean = false): Int = when (factor) {
         Factor.TEMP -> if (cold) coldInk else hotInk
@@ -62,13 +75,16 @@ class Palette(
         Factor.RAIN -> rainInk
     }
 
-    /** The EPA categories, from the hues already in the set. */
-    fun aqiBand(value: Int): Int = when {
-        value <= 50 -> uv
-        value <= 100 -> aqi
-        value <= 150 -> hot
-        value <= 200 -> red
-        else -> storm
+    /** [fill] for the words and numbers that name the condition. */
+    fun ink(condition: Condition): Int = when (condition) {
+        Condition.OPEN -> accentInk
+        Condition.HOT -> hotInk
+        Condition.COLD -> coldInk
+        Condition.HUMID, Condition.DRY -> dewInk
+        Condition.SMOKY -> aqiInk
+        Condition.RAIN -> rainInk
+        Condition.STORM -> storm
+        Condition.UNKNOWN -> muted
     }
 
     fun aqiBandInk(value: Int): Int = when {
@@ -79,45 +95,38 @@ class Palette(
         else -> storm
     }
 
-    /** The WHO exposure categories. An index that rounds to none reads as night. */
-    fun uvBand(index: Double): Int = when {
-        index < 0.2 -> night
-        index < 3 -> uv
-        index < 6 -> aqi
-        index < 8 -> hot
-        index < 11 -> red
-        else -> storm
-    }
+    /** The EPA categories, blended: each one's own hue sits at the middle of its range. */
+    fun aqiRamp(value: Double): Int = ramp(value, AQI_MIDDLES)
 
-    /** [aqiBand] blended: each category's own hue sits at the middle of its range. */
-    fun aqiRamp(value: Double): Int = ramp(value, AQI_MIDDLES, listOf(uv, aqi, hot, red, storm))
+    /** The WHO exposure categories, blended. An index that rounds to none is the night sky. */
+    fun uvRamp(index: Double): Int = if (index < 0.2) CloudRamp.CLEAR_NIGHT else ramp(index, UV_MIDDLES)
 
-    fun uvRamp(index: Double): Int = if (index < 0.2) night else ramp(index, UV_MIDDLES, listOf(uv, aqi, hot, red, storm))
-
-    private fun ramp(value: Double, middles: DoubleArray, hues: List<Int>): Int {
+    private fun ramp(value: Double, middles: DoubleArray): Int {
         val above = middles.indexOfFirst { value < it }
-        if (above == 0) return hues.first()
-        if (above < 0) return hues.last()
+        if (above == 0) return BAR_HUES.first()
+        if (above < 0) return BAR_HUES.last()
         val from = middles[above - 1]
-        return Tokens.mix(hues[above - 1], hues[above], ((value - from) / (middles[above] - from)).toFloat())
+        return Tokens.blend(BAR_HUES[above - 1], BAR_HUES[above], ((value - from) / (middles[above] - from)).toFloat())
     }
-
-    fun cloudBand(pct: Double): Int =
-        Tokens.mix(night, cloud, (pct / 100).toFloat().coerceIn(MIN_CLOUD_TINT, 1f))
 
     /** Black or white, whichever reads better on [fill]. */
     fun inkOn(fill: Int): Int =
         if (Tokens.contrastRatio(BLACK, fill) >= Tokens.contrastRatio(WHITE, fill)) BLACK else WHITE
 
-    private companion object {
+    companion object {
+        private const val MIN_TEXTURE_CONTRAST = 2.2
+
+        /**
+         * Good to hazardous on a bar. The same in both themes, and bright enough to miss the mark
+         * floor on white: a bar is outlined and has its number written on it.
+         */
+        internal val BAR_HUES = listOf(0xFF62D92B, 0xFFFFD60A, 0xFFFF8A1F, 0xFFFF4538, 0xFFC24DFF).map { it.toInt() }
+
         const val BLACK = 0xFF000000.toInt()
         const val WHITE = 0xFFFFFFFF.toInt()
 
-        val AQI_MIDDLES = doubleArrayOf(25.0, 75.0, 125.0, 175.0, 250.0)
-        val UV_MIDDLES = doubleArrayOf(1.5, 4.5, 7.0, 9.5, 12.0)
-
-        /** A clear hour still shows as a cell, unlike an hour with no reading. */
-        const val MIN_CLOUD_TINT = 0.05f
+        internal val AQI_MIDDLES = doubleArrayOf(25.0, 75.0, 125.0, 175.0, 250.0)
+        internal val UV_MIDDLES = doubleArrayOf(1.5, 4.5, 7.0, 9.5, 12.0)
     }
 }
 
@@ -125,65 +134,68 @@ object Tokens {
 
     private val DARK = Palette(
         dark = true,
-        bg = 0xFF0B0F13.toInt(),
-        panel = 0xFF131A20.toInt(),
-        alt = 0xFF1E2830.toInt(),
-        line = 0xFF222D36.toInt(),
-        grid = 0xFF33414C.toInt(),
-        night = 0xFF080B0E.toInt(),
-        day = 0xFF182129.toInt(),
+        bg = 0xFF100F0E.toInt(),
+        panel = 0xFF191817.toInt(),
+        open = 0xFF242220.toInt(),
+        alt = 0xFF2A2826.toInt(),
+        line = 0xFF2B2927.toInt(),
+        grid = 0xFF403D3A.toInt(),
+        night = 0xFF0D0C0B.toInt(),
+        day = 0xFF2B2927.toInt(),
         nightVeil = 0x91000000.toInt(),
-        wallpaper = 0xFF26323B.toInt(),
-        ink = 0xFFEEF2F5.toInt(),
-        muted = 0xFFA3AFBA.toInt(),
-        faint = 0xFF7F8C98.toInt(),
-        accent = 0xFF36D1BE.toInt(),
-        onAccent = 0xFF04231F.toInt(),
-        accentBg = 0xFF123A37.toInt(),
-        hot = 0xFFFF9C52.toInt(),
-        cold = 0xFF8FD3F0.toInt(),
-        dew = 0xFFB0B6EE.toInt(),
-        rain = 0xFF4DB8F7.toInt(),
-        aqi = 0xFFE8D24A.toInt(),
-        uv = 0xFF7CCB5A.toInt(),
-        red = 0xFFFF7A70.toInt(),
-        storm = 0xFFA78BFA.toInt(),
-        cloud = 0xFFC8D2DB.toInt(),
+        wallpaper = 0xFF302E2B.toInt(),
+        ink = 0xFFF3F1EE.toInt(),
+        muted = 0xFFB3AFAA.toInt(),
+        faint = 0xFF908B85.toInt(),
+        accent = 0xFF1FE08F.toInt(),
+        onAccent = 0xFF032114.toInt(),
+        accentBg = 0xFF0E3B28.toInt(),
+        hot = 0xFFFF8A1F.toInt(),
+        cold = 0xFF5CE1FF.toInt(),
+        dew = 0xFFAE7BFF.toInt(),
+        rain = 0xFF3D9BFF.toInt(),
+        aqi = 0xFFFFD60A.toInt(),
+        uv = 0xFF7BE83A.toInt(),
+        red = 0xFFFF5C4D.toInt(),
+        storm = 0xFFF56BFF.toInt(),
+        cloud = 0xFFE4E1DD.toInt(),
     )
 
     private val LIGHT = Palette(
         dark = false,
-        bg = 0xFFF1F4F6.toInt(),
+        bg = 0xFFF4F3F1.toInt(),
         panel = 0xFFFFFFFF.toInt(),
-        alt = 0xFFE1E7EB.toInt(),
-        line = 0xFFD5DDE2.toInt(),
-        grid = 0xFFC3CDD4.toInt(),
-        night = 0xFFE3E9ED.toInt(),
+        open = 0xFFF6F1E8.toInt(),
+        alt = 0xFFE7E4E0.toInt(),
+        line = 0xFFDEDAD5.toInt(),
+        grid = 0xFFCBC7C1.toInt(),
+        night = 0xFFE9E6E1.toInt(),
         day = 0xFFFFFFFF.toInt(),
-        nightVeil = 0x1C121A20,
-        wallpaper = 0xFFB9C8D2.toInt(),
-        ink = 0xFF121A20.toInt(),
-        muted = 0xFF4F5C67.toInt(),
-        faint = 0xFF6B7884.toInt(),
-        accent = 0xFF00796B.toInt(),
+        nightVeil = 0x1C1B1917,
+        wallpaper = 0xFFC6C1BA.toInt(),
+        ink = 0xFF1B1917.toInt(),
+        muted = 0xFF59544F.toInt(),
+        faint = 0xFF77726B.toInt(),
+        accent = 0xFF008749.toInt(),
         onAccent = 0xFFFFFFFF.toInt(),
-        accentBg = 0xFFCDEBE6.toInt(),
-        hot = 0xFFB8500A.toInt(),
-        cold = 0xFF2E88AE.toInt(),
-        dew = 0xFF565BA8.toInt(),
-        rain = 0xFF0F6DB0.toInt(),
-        aqi = 0xFFA98900.toInt(),
-        uv = 0xFF3F8A22.toInt(),
-        red = 0xFFB3261E.toInt(),
-        storm = 0xFF6D28D9.toInt(),
-        cloud = 0xFF5E6B77.toInt(),
-        accentInk = 0xFF006659.toInt(),
-        hotInk = 0xFF9E4308.toInt(),
-        coldInk = 0xFF1B6786.toInt(),
-        dewInk = 0xFF4F549F.toInt(),
-        rainInk = 0xFF0D619D.toInt(),
-        aqiInk = 0xFF735D00.toInt(),
-        uvInk = 0xFF2C6A14.toInt(),
+        accentBg = 0xFFC9F2DC.toInt(),
+        window = 0xFF009E57.toInt(),
+        hot = 0xFFE05A00.toInt(),
+        cold = 0xFF0093C4.toInt(),
+        dew = 0xFF7A35F0.toInt(),
+        rain = 0xFF0A5CF5.toInt(),
+        aqi = 0xFFAC8200.toInt(),
+        uv = 0xFF3E9400.toInt(),
+        red = 0xFFC91818.toInt(),
+        storm = 0xFFA80FC2.toInt(),
+        cloud = 0xFF6B665F.toInt(),
+        accentInk = 0xFF00703F.toInt(),
+        hotInk = 0xFFB04500.toInt(),
+        coldInk = 0xFF006C91.toInt(),
+        dewInk = 0xFF6A28DB.toInt(),
+        rainInk = 0xFF0A52DB.toInt(),
+        aqiInk = 0xFF7A5C00.toInt(),
+        uvInk = 0xFF2C6B00.toInt(),
     )
 
     fun of(dark: Boolean): Palette = if (dark) DARK else LIGHT
@@ -220,11 +232,24 @@ object Tokens {
         return ch(24) or ch(16) or ch(8) or ch(0)
     }
 
-    private fun luminance(c: Int): Double {
-        fun linear(v: Int): Double {
-            val s = v / 255.0
-            return if (s <= 0.04045) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+    private fun linear(v: Int): Double {
+        val s = v / 255.0
+        return if (s <= 0.04045) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+    }
+
+    /** [mix] in linear light, so the middle of a blend between two vivid hues stays bright instead of muddy. */
+    fun blend(a: Int, b: Int, t: Float): Int {
+        fun ch(shift: Int): Int {
+            val x = linear(a ushr shift and 0xFF)
+            val v = x + (linear(b ushr shift and 0xFF) - x) * t
+            val s = if (v <= 0.0031308) v * 12.92 else 1.055 * Math.pow(v, 1 / 2.4) - 0.055
+            return Math.round(s.coerceIn(0.0, 1.0) * 255).toInt() shl shift
         }
+        val alpha = Math.round((a ushr 24) + ((b ushr 24) - (a ushr 24)) * t)
+        return (alpha shl 24) or ch(16) or ch(8) or ch(0)
+    }
+
+    private fun luminance(c: Int): Double {
         return 0.2126 * linear(c shr 16 and 0xFF) + 0.7152 * linear(c shr 8 and 0xFF) + 0.0722 * linear(c and 0xFF)
     }
 

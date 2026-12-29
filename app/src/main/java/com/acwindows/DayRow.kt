@@ -94,7 +94,7 @@ private fun ScoreBars(day: DayForecast, comfort: Comfort, modifier: Modifier) {
     Canvas(modifier) {
         drawIntoCanvas {
             painter.scoreBars(
-                it.nativeCanvas, day.points, comfort, Cells(day.points.size, size.width), 0f, size.height, size.height, now, closedAlpha = 0.85f,
+                it.nativeCanvas, day.points, comfort, Cells(day.points.size, size.width), 0f, size.height, size.height, now,
             )
         }
     }

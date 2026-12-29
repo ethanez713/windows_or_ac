@@ -123,19 +123,3 @@ fun ComponentActivity.setEdgeToEdgeContent(content: @Composable () -> Unit) {
     if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
     setContent(content = content)
 }
-
-/** The temperature line, and a score bar held down by heat, once a reading passes the hot mark. */
-val HotRedArgb = 0xFFF2484B.toInt()
-
-/** [highColor] at/above [highF], [lowColor] at/below [lowF], else [base]. */
-fun segmentTintArgb(
-    midF: Double, base: Int, highF: Double, lowF: Double, highColor: Int, lowColor: Int,
-): Int = when {
-    midF >= highF -> highColor
-    midF <= lowF -> lowColor
-    else -> base
-}
-
-/** The temperature line's colour for one reading. */
-fun tempLineArgb(tempF: Double, c: Comfort, baseArgb: Int, coldArgb: Int): Int =
-    segmentTintArgb(tempF, baseArgb, c.tempLineHotF, c.tempLineColdF, HotRedArgb, coldArgb)

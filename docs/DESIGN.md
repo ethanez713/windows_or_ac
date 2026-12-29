@@ -14,6 +14,8 @@ disagree, density wins, down to the floors: 40 dp for anything tapped, 4.5:1 for
 
 - **Days sit in calendar weeks**, each its own card. The week starts on the phone's own first
   day.
+- **The open day has its own ground**, header and graph together, with a rule above and below, so
+  it cannot be read as one more row.
 - **The graph runs edge to edge in its card.** Nothing is reserved for a scale or a legend:
   each scale label sits on the plot beside its gridline, on whichever side the curves leave
   clear, and each high, low and peak is written at its point.
@@ -32,24 +34,35 @@ disagree, density wins, down to the floors: 40 dp for anything tapped, 4.5:1 for
 - **A hue has two values: the mark and the ink.** `hot` draws the line, `hotInk` writes the
   number. In light mode the mark's shade is too pale to read as text. Marks clear 3:1 on the
   card and inks clear 4.5:1 on every ground they are written on; `TokensTest` enforces both.
+- **Colours are vivid and far apart; greys are neutral to slightly warm, never blue.**
+  `TokensTest` holds the greys to that.
 - **`faint` is for icons and rules, never for text.**
 - **Every state is also said in words.** A coloured dot or strip always has its number, its
   name or its reason beside it, and a spoken description.
 
 ## Type
 
-Piazzolla SemiBold for screen, sheet and section titles and for notices. Barlow for labels
-and controls, Barlow Semi Condensed for numbers and anything in a table or on a graph.
+Sans everywhere: Barlow for titles, labels and controls, Barlow Semi Condensed for numbers and
+anything in a table or on a graph. The one serif is Piazzolla, for the name of the place at the
+top of the home screen.
 
 ## Encodings
 
+- **A condition is a colour and a texture together** (`Condition.kt`, `Textures.kt`): chevrons
+  for heat, snowflakes for cold, waves for humid air, drops for rain, bolts for storms, specks
+  for smoke. The same pair marks score bars, rain columns, the widget's WIN bar and the beads
+  on a line, so what a day is like can be read without its numbers. An open hour is plain.
+- A closed hour's bar is never shorter than one texture mark, so its reason shows at a score of 0.
 - Temperature and dew point share one axis because they share a unit. Neither needs a label:
-  dew point is always the lower. Outside its comfort band a line is thicker.
+  dew point is always the lower. Both keep one thickness. The dew line is dotted inside its
+  comfort band and solid outside, where it costs the hour.
 - Rain is columns: **height is the chance, width is the intensity**. At the plot edge, clamp
   a column's centre and never its width.
-- Score, air quality, UV and cloud are strips of hours, since one running value has no shape
-  to plot. The widget draws each as one gradient, tagged in the gutter beside it, because its
-  bars are too thin to hold a number.
+- Air quality, UV and cloud are thin round-ended bars, since one running value has no shape to
+  plot. Colour runs smoothly between hours. The app writes the numbers on them; the widget's
+  are too thin for that and are tagged in the gutter.
+- **Cloud cover is a screen of white dots on the sky's colour, never a gradient.** The dots'
+  area equals the cover, so half cloud looks half covered (`CloudRamp.kt`).
 - "Now" is drawn at the real clock time, so the gap to the edge of the widget's graph shows
   how old its data is.
 - Weather glyphs come from the hour's own rain and thunder chances (`wxRank`), so an icon
@@ -77,8 +90,9 @@ adb shell am start -n com.acwindows.sample/com.acwindows.SampleActivity -e scene
 
 Add `--ez pin true` to have the launcher offer the widget.
 
-`SceneShots` draws the same scenes to PNGs without a device:
+`SceneShots` draws the same scenes to PNGs without a device, `WidgetShots` the widget and
+`IconShots` the launcher icon:
 
 ```bash
-ACW_SHOTS=/tmp/shots ACW_LOOK=light-large ./gradlew testSampleUnitTest --tests '*SceneShots*'
+ACW_SHOTS=/tmp/shots ACW_LOOK=dark,light-large ./gradlew testSampleUnitTest --tests '*Shots*'
 ```

@@ -79,7 +79,7 @@ private fun OpenDayHead(
         Modifier.fillMaxWidth().clickable(onClickLabel = "Close this day", onClick = onClose).heightIn(min = 40.dp).padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Title(name, size = 18.sp)
+        Title(name, size = 17.sp)
         Data(
             spansLong(day, spans, clock), Modifier.weight(1f), Color(if (spans.isEmpty()) p.muted else p.accentInk), maxLines = 2,
         )
@@ -99,9 +99,9 @@ internal class Bit(val name: String, val value: String, val ink: Palette.() -> I
 
 private fun readoutOf(p: ForecastPoint, c: Comfort, unit: TempUnit): List<Bit> = listOfNotNull(
     Bit("score", p.score.roundToInt().toString()) {
-        if (p.score >= c.openScoreMin) accentInk else limitingFactor(c, p)?.let { ink(it, isTooCold(p.tempF, c)) } ?: muted
+        ink(conditionOf(p, c))
     },
-    p.tempF?.let { Bit("temp", unit.deg(it)) { hotInk } },
+    p.tempF?.let { Bit("temp", unit.deg(it)) { ink(Factor.TEMP, isTooCold(it, c)) } },
     p.dewPointF?.let { Bit("dew", unit.deg(it)) { dewInk } },
     humidityPct(p.tempF, p.dewPointF)?.let { Bit("RH", "$it%") { ink } },
     p.aqi?.let { Bit("AQI", "$it") { aqiBandInk(it) } },

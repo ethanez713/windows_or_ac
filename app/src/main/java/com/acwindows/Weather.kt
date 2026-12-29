@@ -14,8 +14,8 @@ data class WxGlyph(val res: Int, val tint: Int, val name: String)
  */
 internal fun wxGlyph(code: Int?, isDay: Boolean, p: Palette): WxGlyph = when (code) {
     null, 3 -> WxGlyph(R.drawable.ic_wx_cloudy, p.muted, "cloudy")
-    0, 1 -> if (isDay) WxGlyph(R.drawable.ic_wx_clear_day, p.aqi, "sunny") else WxGlyph(R.drawable.ic_wx_clear_night, p.dew, "clear")
-    2 -> if (isDay) WxGlyph(R.drawable.ic_wx_partly_day, p.aqi, "partly cloudy") else WxGlyph(R.drawable.ic_wx_partly_night, p.dew, "partly cloudy")
+    0, 1 -> if (isDay) WxGlyph(R.drawable.ic_wx_clear_day, p.aqi, "sunny") else WxGlyph(R.drawable.ic_wx_clear_night, p.cloud, "clear")
+    2 -> if (isDay) WxGlyph(R.drawable.ic_wx_partly_day, p.aqi, "partly cloudy") else WxGlyph(R.drawable.ic_wx_partly_night, p.cloud, "partly cloudy")
     45, 48 -> WxGlyph(R.drawable.ic_wx_fog, p.muted, "fog")
     56, 57, 66, 67 -> WxGlyph(R.drawable.ic_wx_sleet, p.cold, "freezing rain")
     in 71..77, 85, 86 -> WxGlyph(R.drawable.ic_wx_snow, p.cold, "snow")

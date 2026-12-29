@@ -1,6 +1,7 @@
 package com.acwindows
 
 import android.graphics.Canvas
+import android.graphics.Path
 import kotlin.math.roundToInt
 
 /**
@@ -28,8 +29,8 @@ internal class DayGraph(
     private val tempTop = scoreHeight
     private val tempHeight = TEMP_H * dp
     private val stripHeight = stripHeight(g)
-    private val stripsTop = tempTop + tempHeight + dp
-    private val rainTop = stripsTop + 3 * (stripHeight + dp)
+    private val stripsTop = tempTop + tempHeight + STRIP_GAP * dp
+    private val rainTop = stripsTop + 3 * (stripHeight + STRIP_GAP * dp)
     private val rainHeight = RAIN_H * dp
     private val axisTop = rainTop + rainHeight
     private val plot = tempPlotOf(points, unit, width, tempHeight, 11 * dp + g.capHeight(VALUE_SP) / 2)
@@ -40,7 +41,7 @@ internal class DayGraph(
         val cursor = sel?.let(cells::centre) ?: nowPosition?.let { it * cells.cell }
         drawScore(c)
         at(c, tempTop) { drawTemps(c, cursor) }
-        strips.forEachIndexed { i, strip -> at(c, stripsTop + i * (stripHeight + dp)) { drawStrip(c, strip, sel, cursor) } }
+        strips.forEachIndexed { i, strip -> at(c, stripsTop + i * (stripHeight + STRIP_GAP * dp)) { drawStrip(c, strip, sel, cursor) } }
         at(c, rainTop) { drawRain(c, sel, cursor) }
         cursor?.let { g.upright(c, it, 0f, scoreHeight, palette.ink, CURSOR_DP) }
         at(c, axisTop) { drawAxis(c, sel, cursor) }
@@ -62,7 +63,6 @@ internal class DayGraph(
     }
 
     private fun drawScore(c: Canvas) {
-        g.bar(c, 0f, 0f, width, scoreHeight, palette.panel)
         g.level(c, scoreHeight - SCORE_FULL * dp * (comfort.openScoreMin / 100).toFloat(), width, palette.faint, dashed = true)
         g.scoreBars(c, points, comfort, cells, 0f, scoreHeight, SCORE_FULL * dp, nowIndex)
     }
@@ -81,10 +81,13 @@ internal class DayGraph(
         g.dewPoint(c, plot, points, comfort)
         g.temperature(c, plot, points, comfort)
         cursor?.let { x ->
-            heightAt(plot.temps, x)?.let { g.dot(c, x, it, 4f, palette.hot) }
+            heightAt(plot.temps, x)?.let { y ->
+                val at = points[cells.indexAt(x)].tempF
+                g.dot(c, x, y, 4f, at?.let { g.temperatureColor(it, comfort) } ?: palette.hot)
+            }
             heightAt(plot.dews, x)?.let { g.dot(c, x, it, 4f, palette.dew) }
         }
-        g.tempLabels(c, plot, levels, VALUE_SP, SCALE_SP, nameDew = true, now = nowLine(tempHeight))
+        g.tempLabels(c, plot, comfort, unit, levels, VALUE_SP, SCALE_SP, nameDew = true, now = nowLine(tempHeight))
     }
 
     private fun heightAt(values: List<Double?>, x: Float): Float? =
@@ -92,30 +95,39 @@ internal class DayGraph(
             if (p.b.x == p.a.x) p.a.y else p.a.y + (x - p.a.x) / (p.b.x - p.a.x) * (p.b.y - p.a.y)
         }
 
-    /** One running value as an hour-by-hour strip, its name on the left and a reading at its hour. */
-    private class Strip(val name: String, val values: List<Double?>, val color: (Double) -> Int, val format: (Double) -> String, val showsLow: Boolean = false)
+    /** One running value as a bar along the day, its name at the left and a reading at its hour. */
+    private class Strip(
+        val name: String, val values: List<Double?>, val color: (Int, Double) -> Int, val format: (Double) -> String,
+        val showsLow: Boolean = false, val clouds: Path? = null, val under: (Int, Double) -> Int = color,
+    )
 
     private val strips = listOf(
-        Strip("AQI", points.map { it.aqi?.toDouble() }, { palette.aqiBand(it.roundToInt()) }, { it.roundToInt().toString() }, showsLow = true),
-        Strip("UV", points.map { it.uvIndex }, palette::uvBand, { it.roundToInt().toString() }),
-        Strip("cloud", points.map { it.cloudPct }, palette::cloudBand, { "${it.roundToInt()}%" }),
+        Strip("AQI", points.map { it.aqi?.toDouble() }, { _, v -> palette.aqiRamp(v) }, { it.roundToInt().toString() }, showsLow = true),
+        Strip("UV", points.map { it.uvIndex }, { _, v -> palette.uvRamp(v) }, { it.roundToInt().toString() }),
+        Strip(
+            "cloud", points.map { it.cloudPct }, { i, _ -> CloudRamp.sky(points[i].isDay) }, { "${it.roundToInt()}%" },
+            clouds = g.clouds(cells, stripHeight, points.map { it.cloudPct }), under = { i, v -> CloudRamp.average(points[i].isDay, v) },
+        ),
     )
 
     private fun drawStrip(c: Canvas, strip: Strip, sel: Int?, cursor: Float?) {
-        fun colorAt(i: Int) = strip.values.getOrNull(i)?.let(strip.color) ?: palette.alt
-        points.indices.forEach { g.cell(c, cells.left(it), 0f, cells.left(it + 1), stripHeight, colorAt(it)) }
+        val inset = STRIP_INSET * dp
+        g.sweep(c, cells, inset, width - inset, 0f, stripHeight, points.indices.map { i -> strip.values[i]?.let { strip.color(i, it) } }) {
+            strip.clouds?.let { g.shape(c, it, CloudRamp.CLOUD) }
+        }
         marks(c, sel, cursor, stripHeight)
-        val cap = g.capHeight(VALUE_SP)
+        val cap = g.capHeight(STRIP_SP)
         val top = (stripHeight - cap) / 2
         val spots = PlotLabels(width, stripHeight, 3 * dp)
         val now = nowLine(stripHeight)?.also(spots::avoid)
         fun write(text: String, candidates: (Float) -> List<Float>) {
-            val w = g.width(text, VALUE_SP, g.type.bold)
+            val w = g.width(text, STRIP_SP, g.type.bold)
             val box = spots.claim(candidates(w).map { Box(it, top, it + w, top + cap) }) ?: return
-            val under = colorAt(cells.indexAt((box.left + box.right) / 2))
-            g.text(c, text, box.left, box.bottom, VALUE_SP, g.type.bold, palette.inkOn(under), halo = under)
+            val i = cells.indexAt((box.left + box.right) / 2)
+            val under = strip.values[i]?.let { strip.under(i, it) } ?: palette.alt
+            g.text(c, text, box.left, box.bottom, STRIP_SP, g.type.bold, palette.inkOn(under), halo = under)
         }
-        write(strip.name) { listOfNotNull(4 * dp, now?.let { it.right + 4 * dp }) }
+        write(strip.name) { listOfNotNull(inset + 5 * dp, now?.let { it.right + 4 * dp }) }
         val known = strip.values.indices.filter { strip.values[it] != null }
         val shown = when {
             known.isEmpty() -> { write("no readings") { w -> listOf((width - w) / 2) }; return }
@@ -127,7 +139,7 @@ internal class DayGraph(
         }
         shown.forEach { i ->
             write(strip.format(strip.values[i]!!)) { w ->
-                val left = (cells.centre(i) - w / 2).coerceIn(3 * dp, width - w - 3 * dp)
+                val left = (cells.centre(i) - w / 2).coerceIn(inset + 5 * dp, width - w - inset - 5 * dp)
                 (0..SLIDES).flatMap { listOf(left + it * 4 * dp, left - it * 4 * dp) }
             }
         }
@@ -163,7 +175,9 @@ internal class DayGraph(
                 val left = (cells.centre(peak) - w / 2).coerceIn(4 * dp, width - w - 4 * dp)
                 val inside = Box(left, summit + 4 * dp, left + w, summit + 4 * dp + h)
                 spots.avoid(inside)
-                g.text(c, text, left, inside.bottom, VALUE_SP, g.type.bold, palette.inkOn(on), halo = on)
+                val pad = 3 * dp
+                g.bar(c, inside.left - pad, inside.top - pad, inside.right + pad, inside.bottom + pad, on, radius = pad)
+                g.text(c, text, left, inside.bottom, VALUE_SP, g.type.bold, palette.inkOn(on))
             }
         }
         scaleLabel(c, spots, "rain 100%", 0f)
@@ -203,14 +217,19 @@ internal class DayGraph(
         private const val RAIN_H = 52f
         private const val VALUE_SP = 13f
         private const val SCALE_SP = 12f
+        private const val STRIP_SP = 11.5f
+        private const val STRIP_GAP = 3f
+
+        /** Keeps a bar's round ends off the card's edge; its hours still line up with the axis. */
+        private const val STRIP_INSET = 5f
         private const val CURSOR_DP = 1.2f
         private const val SLIDES = 40
 
-        private fun stripHeight(g: GraphPainter) = maxOf(17 * g.dp, g.capHeight(VALUE_SP) + 6 * g.dp)
+        private fun stripHeight(g: GraphPainter) = maxOf(12 * g.dp, g.capHeight(STRIP_SP) + 4 * g.dp)
         private fun axisHeight(g: GraphPainter) = maxOf(17 * g.dp, g.capHeight(VALUE_SP) + 8 * g.dp)
 
         fun heightPx(g: GraphPainter): Float =
-            (SCORE_H + TEMP_H + RAIN_H + 4) * g.dp + 3 * stripHeight(g) + axisHeight(g)
+            (SCORE_H + TEMP_H + RAIN_H + 4 * STRIP_GAP) * g.dp + 3 * stripHeight(g) + axisHeight(g)
     }
 }
 
