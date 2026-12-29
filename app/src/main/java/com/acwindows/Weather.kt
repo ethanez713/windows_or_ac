@@ -1,66 +1,33 @@
 package com.acwindows
 
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+
+/** The bundled weather glyph for a WMO code, its colour and its name. */
+data class WxGlyph(val res: Int, val tint: Int, val name: String)
 
 /**
- * Maps WMO weather codes (Open-Meteo's `weather_code`) onto the bundled
- * Material Symbols weather glyphs (Apache-2.0, vector drawables under res/drawable),
- * with a sky-appropriate tint. Used by the collapsed day summary.
- *
- * Codes: 0 clear · 1-2 partly · 3 overcast · 45/48 fog · 51-67/80-82 rain ·
- * 56/57/66/67 freezing drizzle/rain (sleet glyph) · 71-77/85-86 snow · 95 thunder ·
- * 96/99 thunder with hail.
+ * Codes: 0-1 clear, 2 partly, 3 overcast, 45/48 fog, 56/57/66/67 freezing, 71-77/85/86 snow,
+ * 95 thunder, 96/99 thunder with hail. The rest are drizzle, rain and showers, along with
+ * anything unlisted, which is likelier to be wet than not.
  */
-data class WxGlyph(val res: Int, val tint: Color)
-
-private val ClearDay = Color(0xFFFBBF24)    // amber-400
-private val ClearNight = Color(0xFFC7D2FE)  // indigo-200
-private val CloudGray = Color(0xFF94A3B8)   // slate-400
-private val RainCyan = Color(0xFF38BDF8)    // sky-400
-private val SnowBlue = Color(0xFFBAE6FD)    // sky-200
-private val StormViolet = Color(0xFFA78BFA) // violet-400
-private val SleetPeriwinkle = Color(0xFF818CF8) // indigo-400 — reads as "wintry mix"
-                                                 // against the sky-blue rain and pale snow
-private val HailRose = Color(0xFFFB7185)    // rose-400 — distinct hue from thunder's violet
-
-fun wxGlyph(code: Int?, isDay: Boolean): WxGlyph = when (code) {
-    null -> WxGlyph(R.drawable.ic_wx_cloudy, CloudGray)
-    0, 1 -> if (isDay) WxGlyph(R.drawable.ic_wx_clear_day, ClearDay)
-            else WxGlyph(R.drawable.ic_wx_clear_night, ClearNight)
-    2 -> if (isDay) WxGlyph(R.drawable.ic_wx_partly_day, ClearDay)
-         else WxGlyph(R.drawable.ic_wx_partly_night, ClearNight)
-    3 -> WxGlyph(R.drawable.ic_wx_cloudy, CloudGray)
-    45, 48 -> WxGlyph(R.drawable.ic_wx_fog, CloudGray)
-    56, 57, 66, 67 -> WxGlyph(R.drawable.ic_wx_sleet, SleetPeriwinkle)
-    in 71..77, 85, 86 -> WxGlyph(R.drawable.ic_wx_snow, SnowBlue)
-    95 -> WxGlyph(R.drawable.ic_wx_thunder, StormViolet)
-    96, 99 -> WxGlyph(R.drawable.ic_wx_hail, HailRose)
-    // 51-55 drizzle, 61-65 rain, 80-82 showers — the freezing variants (56/57/66/67) are
-    // caught above — plus any unmapped code, which is likelier to be wet than not.
-    else -> WxGlyph(R.drawable.ic_wx_rain, RainCyan)
+internal fun wxGlyph(code: Int?, isDay: Boolean, p: Palette): WxGlyph = when (code) {
+    null, 3 -> WxGlyph(R.drawable.ic_wx_cloudy, p.muted, "cloudy")
+    0, 1 -> if (isDay) WxGlyph(R.drawable.ic_wx_clear_day, p.aqi, "sunny") else WxGlyph(R.drawable.ic_wx_clear_night, p.dew, "clear")
+    2 -> if (isDay) WxGlyph(R.drawable.ic_wx_partly_day, p.aqi, "partly cloudy") else WxGlyph(R.drawable.ic_wx_partly_night, p.dew, "partly cloudy")
+    45, 48 -> WxGlyph(R.drawable.ic_wx_fog, p.muted, "fog")
+    56, 57, 66, 67 -> WxGlyph(R.drawable.ic_wx_sleet, p.cold, "freezing rain")
+    in 71..77, 85, 86 -> WxGlyph(R.drawable.ic_wx_snow, p.cold, "snow")
+    95 -> WxGlyph(R.drawable.ic_wx_thunder, p.storm, "storms")
+    96, 99 -> WxGlyph(R.drawable.ic_wx_hail, p.storm, "hail")
+    else -> WxGlyph(R.drawable.ic_wx_rain, p.rain, "rain")
 }
 
 @Composable
-fun WeatherGlyph(code: Int?, isDay: Boolean, size: Dp = 22.dp, modifier: Modifier = Modifier) =
-    WeatherGlyph(wxGlyph(code, isDay), size, modifier)
-
-/** Overload for callers that already resolved a [WxGlyph]. */
-@Composable
-fun WeatherGlyph(glyph: WxGlyph, size: Dp = 22.dp, modifier: Modifier = Modifier) {
-    Image(
-        painter = painterResource(glyph.res),
-        contentDescription = null,
-        colorFilter = ColorFilter.tint(glyph.tint),
-        modifier = modifier.size(size),
-    )
+internal fun WeatherGlyph(code: Int?, isDay: Boolean, size: Dp) {
+    val glyph = wxGlyph(code, isDay, Skin.palette)
+    Glyph(glyph.res, glyph.name, size, Color(glyph.tint))
 }
 
 /**

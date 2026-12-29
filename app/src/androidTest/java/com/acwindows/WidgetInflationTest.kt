@@ -36,7 +36,7 @@ class WidgetInflationTest {
             ForecastWidgetConfig(showScore = true, showDayNight = true) to "forecast_score_daynight",
             ForecastWidgetConfig(showScore = false, showDayNight = true) to "forecast_plain_daynight",
             ForecastWidgetConfig(showScore = true, showDayNight = false) to "forecast_score_flat",
-            ForecastWidgetConfig(showUv = true, showCloud = true) to "forecast_uv_cloud",
+            ForecastWidgetConfig(showCloud = true) to "forecast_cloud",
         )
         cases.forEach { (cfg, name) ->
             val id = 90_000 + (name.hashCode() and 0x7fff)

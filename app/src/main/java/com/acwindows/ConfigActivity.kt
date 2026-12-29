@@ -1,300 +1,377 @@
 package com.acwindows
 
-import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.View
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
-import android.widget.SeekBar
-import android.widget.TextView
-import kotlin.math.roundToInt
+import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.ViewModel
 
 /**
- * Global app / comfort settings (thresholds, location, API keys), opened from the app's
- * gear icon. Writes to the same SharedPreferences that [AppConfig.load] reads, so changes
- * take effect on the next refresh. Settings are global (shared by all widget instances).
- *
- * There is no Save button: edits are staged in the fields and committed when you leave
- * the screen (see [onStop]). The header's "Discard changes" button — which appears only
- * once something has been edited — is the way to back out.
+ * The app's settings, shared by every widget. There is no Save button: edits are staged and
+ * committed on leaving, and "Discard changes" backs out of them. A key has its own Save,
+ * because half a pasted key is never worth keeping.
  */
-class ConfigActivity : Activity() {
+class ConfigActivity : ComponentActivity() {
 
-    private lateinit var staged: StagedEdits
+    /** Outlives a rotation, which must neither save nor lose what is staged. */
+    internal class Staged : ViewModel() {
+        var saved by mutableStateOf<SettingsDraft?>(null)
+        var draft by mutableStateOf<SettingsDraft?>(null)
+    }
 
-    /** The unit the four setpoint fields are CURRENTLY rendered in. */
-    private lateinit var currentUnit: TempUnit
-
-    /** The unit + values the screen opened with, for an exact (not reparsed) discard. */
-    private lateinit var initialUnit: TempUnit
-    private val initialTempF = mutableMapOf<Int, Double>()
-
-    /** Every setpoint field that needs unit conversion (as opposed to aqi/rain, which don't). */
-    private val tempFieldIds = listOf(
-        R.id.temp_min_ideal, R.id.temp_min, R.id.temp_ideal, R.id.max_temp,
-        R.id.temp_line_cold, R.id.temp_line_hot,
-        R.id.dew_min_ideal, R.id.dew_min, R.id.dew_ideal, R.id.dew_max,
-    )
-
-    // The °F value and exact text each setpoint field was last RENDERED from — see
-    // [fahrenheitOf] for why this is what stops the toggle from drifting a stored setpoint
-    // a fraction of a degree every time it's flipped.
-    private val renderedF = mutableMapOf<Int, Double>()
-    private val renderedText = mutableMapOf<Int, String>()
-
-    // Weight EditText id ↔ source name (ids can't contain hyphens; the source name can).
-    private val weightFields = listOf(
-        R.id.weight_openmeteo to "open-meteo",
-        R.id.weight_nws to "nws",
-        R.id.weight_metno to "metno",
-        R.id.weight_tomorrowio to "tomorrowio",
-        R.id.weight_pirateweather to "pirateweather",
-        R.id.weight_airnow to "airnow",
-    )
-
-    /** Every editable field on the screen, for staged-edit tracking. */
-    private val valueFields = listOf(
-        R.id.open_score, R.id.temp_min_ideal, R.id.temp_min, R.id.temp_ideal, R.id.max_temp,
-        R.id.temp_line_cold, R.id.temp_line_hot,
-        R.id.dew_min_ideal, R.id.dew_min, R.id.dew_ideal, R.id.dew_max,
-        R.id.aqi_ideal, R.id.aqi_max, R.id.rain_ideal, R.id.rain_max,
-        R.id.key_tomorrowio, R.id.key_pirateweather, R.id.key_airnow,
-    ) + weightFields.map { it.first }
+    private val staged: Staged by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_config)
-
-        // Pre-fill with the current effective config (prefs merged with defaults).
-        val cfg = AppConfig.load(this)
-        currentUnit = TempUnit.load(this)
-        initialUnit = currentUnit
-        initialTempF[R.id.temp_min_ideal] = cfg.comfort.tempMinIdealF
-        initialTempF[R.id.temp_min] = cfg.comfort.tempMinF
-        initialTempF[R.id.temp_ideal] = cfg.comfort.tempIdealF
-        initialTempF[R.id.max_temp] = cfg.comfort.maxTempF
-        initialTempF[R.id.temp_line_cold] = cfg.comfort.tempLineColdF
-        initialTempF[R.id.temp_line_hot] = cfg.comfort.tempLineHotF
-        initialTempF[R.id.dew_min_ideal] = cfg.comfort.dewPointMinIdealF
-        initialTempF[R.id.dew_min] = cfg.comfort.dewPointMinF
-        initialTempF[R.id.dew_ideal] = cfg.comfort.dewPointIdealF
-        initialTempF[R.id.dew_max] = cfg.comfort.dewPointMaxF
-        tempFieldIds.forEach { renderTempField(it, initialTempF.getValue(it)) }
-        updateTempLabels(currentUnit)
-        celsiusCheck().isChecked = currentUnit == TempUnit.C
-        nowViewCheck().isChecked = cfg.dayViewMode == DayViewMode.NOW
-        field(R.id.open_score).setText(cfg.comfort.openScoreMin.toInt().toString())
-        field(R.id.aqi_ideal).setText(trimNum(cfg.comfort.aqiIdeal))
-        field(R.id.aqi_max).setText(cfg.comfort.aqiMax.toString())
-        field(R.id.rain_ideal).setText(trimNum(cfg.comfort.rainProbIdeal))
-        field(R.id.rain_max).setText(trimNum(cfg.comfort.rainProbMax))
-
-        // Pre-fill any saved API keys and wire the "get a key" links to each signup page.
-        field(R.id.key_tomorrowio).setText(SecretsStore.get(this, SecretsStore.Key.TOMORROW_IO) ?: "")
-        field(R.id.key_pirateweather).setText(SecretsStore.get(this, SecretsStore.Key.PIRATE_WEATHER) ?: "")
-        field(R.id.key_airnow).setText(SecretsStore.get(this, SecretsStore.Key.AIRNOW) ?: "")
-        link(R.id.link_tomorrowio, SecretsStore.Key.TOMORROW_IO.signupUrl)
-        link(R.id.link_pirateweather, SecretsStore.Key.PIRATE_WEATHER.signupUrl)
-        link(R.id.link_airnow, SecretsStore.Key.AIRNOW.signupUrl)
-
-        // Per-source trust weights (default 1.0).
-        weightFields.forEach { (id, src) -> field(id).setText(trimNum(cfg.sourceWeights[src] ?: 1.0)) }
-
-        // App text size (60–200%; the widget has its own, separate setting).
-        textScaleSlider().progress = cfg.appTextScalePct
-        updateTextScaleLabel(cfg.appTextScalePct)
-
-        // Track edits from here on: whatever is in the fields now is the baseline.
-        val discard = findViewById<Button>(R.id.discard)
-        staged = StagedEdits(
-            fields = valueFields.map { field(it) },
-            checks = listOf(celsiusCheck(), nowViewCheck()),
-            sliders = listOf(textScaleSlider()),
-            onToggle = { btn, on -> if (btn.id == R.id.use_celsius) onUnitToggled(on) },
-            onSlide = { _, progress -> updateTextScaleLabel(progress) },
-        ) { dirty ->
-            discard.visibility = if (dirty) View.VISIBLE else View.GONE
-        }
-        discard.setOnClickListener { discardChanges() }
-
-        findViewById<Button>(R.id.open_locations).setOnClickListener {
-            startActivity(Intent(this, LocationsActivity::class.java))
+        if (staged.saved == null) SettingsDraft.load(this).let { staged.saved = it; staged.draft = it }
+        setEdgeToEdgeContent {
+            val draft = staged.draft ?: return@setEdgeToEdgeContent
+            AcWindowsTheme(draft.textScale / 100f, draft.theme) {
+                SettingsScreen(
+                    draft, changed = draft != staged.saved, atSources = intent.getBooleanExtra(AT_SOURCES, false),
+                    onChange = { staged.draft = it }, onDiscard = { staged.draft = staged.saved }, onBack = ::finish,
+                )
+            }
         }
     }
 
-    /** Back press: commit before the screen behind us resumes, so it sees the new config. */
+    /** Back: commit before the screen behind resumes, so it sees the new settings. */
     override fun onPause() {
         super.onPause()
-        if (isFinishing) saveIfDirty()
+        if (isFinishing) commit()
     }
 
-    /**
-     * Home / app switcher: still leaving the screen. Guarded so the two paths that
-     * merely pause or recreate us — the location permission dialog (onPause only) and a
-     * rotation (onStop with isChangingConfigurations) — don't save behind the user's back.
-     */
+    /** Home or the app switcher. */
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) saveIfDirty()
+        if (!isChangingConfigurations) commit()
     }
 
-    private fun saveIfDirty() {
-        if (staged.isDirty()) save()
+    private fun commit() {
+        val draft = staged.draft ?: return
+        if (draft == staged.saved) return
+        draft.save(this, AppConfig.load(this).comfort)
+        SettingsDraft.load(this).let { staged.saved = it; staged.draft = it }
+        refetch(this)
     }
 
-    private fun discardChanges() {
-        staged.discard()   // restores the fields, the unit checkbox and the slider
-        // Belt-and-suspenders for the unit toggle: StagedEdits.discard() resets the fields'
-        // TEXT to the baseline *before* it re-fires the unit checkbox's listener, so
-        // onUnitToggled — which reparses whatever text is currently sitting in the fields —
-        // can't be trusted to land on the exact original °F values from that ordering.
-        // Recompute straight from initialTempF so a discard is always byte-exact.
-        currentUnit = initialUnit
-        tempFieldIds.forEach { renderTempField(it, initialTempF.getValue(it)) }
-        updateTempLabels(currentUnit)
-    }
+    companion object {
+        /** Opens the screen at the source list. */
+        const val AT_SOURCES = "atSources"
 
-    private fun celsiusCheck(): CheckBox = findViewById(R.id.use_celsius)
-    private fun nowViewCheck(): CheckBox = findViewById(R.id.start_at_now)
-    private fun textScaleSlider(): SeekBar = findViewById(R.id.text_scale_slider)
-
-    /**
-     * Renders one setpoint field from its canonical °F value into [currentUnit], and
-     * remembers both the °F value and the exact text produced — that's what lets
-     * [fahrenheitOf] tell an untouched field from a genuinely edited one later.
-     */
-    private fun renderTempField(id: Int, fahrenheit: Double) {
-        val text = fmtTemp(currentUnit.fromF(fahrenheit))
-        field(id).setText(text)
-        renderedF[id] = fahrenheit
-        renderedText[id] = text
-    }
-
-    /**
-     * The °F value a setpoint field currently represents. If its text is still exactly
-     * what it was last rendered from, hand back the remembered °F value UNCHANGED — that's
-     * the fix for 78°F → 25.5555…°C → displayed "25.6" → reparsed as 78.08°F, which would
-     * otherwise walk a stored setpoint a fraction of a degree on every toggle. Only text
-     * that's genuinely different gets reparsed, as a value typed in [fromUnit].
-     */
-    private fun fahrenheitOf(id: Int, fromUnit: TempUnit): Double {
-        val known = renderedF[id] ?: 0.0
-        val text = field(id).text.toString()
-        if (text == renderedText[id]) return known
-        return text.toDoubleOrNull()?.let { fromUnit.toF(it) } ?: known
-    }
-
-    /** Setpoint display text, rounded to one decimal — the raw converted value
-     *  (78°F → 25.555555…°C) isn't something you'd want to see in a field you can retype. */
-    private fun fmtTemp(v: Double): String = trimNum((v * 10).roundToInt() / 10.0)
-
-    private fun updateTempLabels(unit: TempUnit) {
-        findViewById<TextView>(R.id.temp_unit_label).text = "Temperature (${unit.suffix})"
-        findViewById<TextView>(R.id.dew_unit_label).text = "Dew point (${unit.suffix})"
-    }
-
-    /** The unit checkbox flipped: re-render the setpoint fields (from their current
-     *  °F basis, not a reparse of the OLD unit's live text) and swap the field labels. */
-    private fun onUnitToggled(on: Boolean) {
-        val newUnit = if (on) TempUnit.C else TempUnit.F
-        val oldUnit = currentUnit
-        val basis = tempFieldIds.associateWith { fahrenheitOf(it, oldUnit) }
-        currentUnit = newUnit
-        tempFieldIds.forEach { renderTempField(it, basis.getValue(it)) }
-        updateTempLabels(newUnit)
-    }
-
-    private fun updateTextScaleLabel(pct: Int) {
-        findViewById<TextView>(R.id.text_scale_pct).text = "$pct%"
-    }
-
-    private fun link(id: Int, url: String) = findViewById<TextView>(id).setOnClickListener {
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    }
-
-    private fun save() {
-        val cfg = AppConfig.load(this)
-        // Setpoints go through the drift-guard reparse (see [fahrenheitOf]); the
-        // rest are just parsed directly, falling back to the current value if invalid.
-        val tempMinIdeal = fahrenheitOf(R.id.temp_min_ideal, currentUnit)
-        val tempMin = fahrenheitOf(R.id.temp_min, currentUnit)
-        val tempIdeal = fahrenheitOf(R.id.temp_ideal, currentUnit)
-        val maxTemp = fahrenheitOf(R.id.max_temp, currentUnit)
-        val lineCold = fahrenheitOf(R.id.temp_line_cold, currentUnit)
-        val lineHot = fahrenheitOf(R.id.temp_line_hot, currentUnit)
-        val openScore = field(R.id.open_score).text.toString().toDoubleOrNull()
-            ?.coerceIn(0.0, 100.0) ?: cfg.comfort.openScoreMin
-        val dewMinIdeal = fahrenheitOf(R.id.dew_min_ideal, currentUnit)
-        val dewMin = fahrenheitOf(R.id.dew_min, currentUnit)
-        val dewIdeal = fahrenheitOf(R.id.dew_ideal, currentUnit)
-        val dewMax = fahrenheitOf(R.id.dew_max, currentUnit)
-        // Re-render each field from its just-parsed °F value: normalizes anything the user
-        // typed (e.g. "78.00") to the canonical form, and refreshes the drift-guard's
-        // remembered value/text so a further toggle (without leaving the screen) has a
-        // fresh basis instead of the one from screen-open.
-        renderTempField(R.id.temp_min_ideal, tempMinIdeal)
-        renderTempField(R.id.temp_min, tempMin)
-        renderTempField(R.id.temp_ideal, tempIdeal)
-        renderTempField(R.id.max_temp, maxTemp)
-        renderTempField(R.id.temp_line_cold, lineCold)
-        renderTempField(R.id.temp_line_hot, lineHot)
-        renderTempField(R.id.dew_min_ideal, dewMinIdeal)
-        renderTempField(R.id.dew_min, dewMin)
-        renderTempField(R.id.dew_ideal, dewIdeal)
-        renderTempField(R.id.dew_max, dewMax)
-        val aqiIdeal = field(R.id.aqi_ideal).text.toString().toDoubleOrNull() ?: cfg.comfort.aqiIdeal
-        val aqiMax = field(R.id.aqi_max).text.toString().toIntOrNull() ?: cfg.comfort.aqiMax
-        val rainIdeal = field(R.id.rain_ideal).text.toString().toDoubleOrNull() ?: cfg.comfort.rainProbIdeal
-        val rainMax = field(R.id.rain_max).text.toString().toDoubleOrNull() ?: cfg.comfort.rainProbMax
-        val textScalePct = textScaleSlider().progress.coerceIn(60, 200)
-
-        val ed = getSharedPreferences("ac_windows", MODE_PRIVATE).edit()
-            .putString("tempMinIdealF", tempMinIdeal.toString())
-            .putString("tempMinF", tempMin.toString())
-            .putString("tempIdealF", tempIdeal.toString())
-            .putString("maxTempF", maxTemp.toString())
-            .putString("tempLineColdF", lineCold.toString())
-            .putString("tempLineHotF", lineHot.toString())
-            .putString("openScoreMin", openScore.toString())
-            .putString("dewPointMinIdealF", dewMinIdeal.toString())
-            .putString("dewPointMinF", dewMin.toString())
-            .putString("dewPointIdealF", dewIdeal.toString())
-            .putString("dewPointMaxF", dewMax.toString())
-            .putString("aqiIdeal", aqiIdeal.toString())
-            .putString("aqiMax", aqiMax.toString())
-            .putString("rainProbIdeal", rainIdeal.toString())
-            .putString("rainProbMax", rainMax.toString())
-            .putString("appTextScalePct", textScalePct.toString())
-            .putString("dayViewMode", (if (nowViewCheck().isChecked) DayViewMode.NOW else DayViewMode.TODAY).name)
-        weightFields.forEach { (id, src) ->
-            val w = field(id).text.toString().toDoubleOrNull()?.coerceIn(0.0, 10.0) ?: 1.0
-            ed.putString("weight_$src", trimNum(w))
+        /** Cached scores were made with the old settings. */
+        internal fun refetch(context: Context) {
+            WidgetCache.clearAll(context)
+            ForecastWidgetProvider.refreshNow(context)
         }
-        ed.apply()
-        // Its own key in the same prefs file, written through Units.kt so both readers
-        // (this screen and the widget/app render paths) agree on where it lives.
-        TempUnit.save(this, currentUnit)
+    }
+}
 
-        // API keys live in their own private file (not SharedPreferences); blank clears a slot.
-        SecretsStore.save(
-            this,
-            mapOf(
-                SecretsStore.Key.TOMORROW_IO to field(R.id.key_tomorrowio).text.toString(),
-                SecretsStore.Key.PIRATE_WEATHER to field(R.id.key_pirateweather).text.toString(),
-                SecretsStore.Key.AIRNOW to field(R.id.key_airnow).text.toString(),
-            ),
-        )
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun SettingsScreen(
+    draft: SettingsDraft, changed: Boolean, atSources: Boolean, onChange: (SettingsDraft) -> Unit, onDiscard: () -> Unit, onBack: () -> Unit,
+) {
+    val sources = remember { BringIntoViewRequester() }
+    var editing by remember { mutableStateOf<SecretsStore.Key?>(null) }
+    val context = LocalContext.current
+    var keys by remember { mutableStateOf(SecretsStore.load(context).keys) }
+    if (atSources) LaunchedEffect(Unit) { sources.bringIntoView() }
 
-        // New comfort/keys → cached scores are stale; refetch + redraw.
-        WidgetCache.clearAll(this)
-        ForecastWidgetProvider.refreshNow(this)
+    Column(Modifier.fillMaxSize().background(Color(Skin.palette.bg)).statusBarsPadding().imePadding()) {
+        ScreenHeader("Settings", onBack) { if (changed) TextAction("Discard changes", onClick = onDiscard) }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            DisplaySection(draft, onChange)
+            OpenWindowsSection(draft, onChange)
+            Box(Modifier.bringIntoViewRequester(sources)) { SourcesSection(draft, keys, onChange) { editing = it } }
+            PlacesSection()
+        }
+    }
+    editing?.let { key ->
+        KeyDialog(key, SecretsStore.get(context, key).orEmpty(), onDismiss = { editing = null }) { value ->
+            SecretsStore.save(context, mapOf(key to value))
+            keys = SecretsStore.load(context).keys
+            editing = null
+            ConfigActivity.refetch(context)
+        }
+    }
+}
 
-        staged.commit()
+@Composable
+private fun DisplaySection(d: SettingsDraft, onChange: (SettingsDraft) -> Unit) = Section("Display") {
+    SettingRow("Units", rule = false) { Segments(TempUnit.entries, d.unit, "Units", { it.suffix }) { onChange(d.withUnit(it)) } }
+    SettingRow("Clock") { Segments(Clock.entries, d.clock, "Clock", { it.label }) { onChange(d.copy(clock = it)) } }
+    SettingRow("Today starts at") {
+        Segments(DayViewMode.entries, d.view, "Today starts at", { if (it == DayViewMode.TODAY) "Midnight" else "Now" }) { onChange(d.copy(view = it)) }
+    }
+    SettingRow("Text size") { ValueSlider(d.textScale, 60..200, "Text size", "${d.textScale}%", step = 5) { onChange(d.copy(textScale = it)) } }
+    SettingRow("Theme") { Segments(ThemeChoice.entries, d.theme, "Theme", { it.label }) { onChange(d.copy(theme = it)) } }
+}
+
+@Composable
+private fun OpenWindowsSection(d: SettingsDraft, onChange: (SettingsDraft) -> Unit) = Section("Open windows") {
+    val p = Skin.palette
+    SettingRow("When the score is at least", rule = false) {
+        ValueSlider(d.score, 0..100, "Lowest score to open at", "${d.score}", valueWidth = 30f) { onChange(d.copy(score = it)) }
+    }
+    Row(Modifier.fillMaxWidth().topRule().heightIn(min = 24.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(textDp(FACTOR_W)))
+        listOf("0 below", "full from", "full to", "0 above").forEach { Caption(it, Modifier.weight(1f), align = TextAlign.Center) }
+    }
+    fun rampBoxes(ramp: Ramp, set: (Ramp) -> SettingsDraft) = listOf(
+        RampBox("0 below", ramp.zeroBelow.text) { onChange(set(ramp.copy(zeroBelow = ramp.zeroBelow.copy(text = it)))) },
+        RampBox("full from", ramp.fullFrom.text) { onChange(set(ramp.copy(fullFrom = ramp.fullFrom.copy(text = it)))) },
+        RampBox("full to", ramp.fullTo.text) { onChange(set(ramp.copy(fullTo = ramp.fullTo.copy(text = it)))) },
+        RampBox("0 above", ramp.zeroAbove.text) { onChange(set(ramp.copy(zeroAbove = ramp.zeroAbove.copy(text = it)))) },
+    )
+    FactorRow("Temp ${d.unit.suffix}", Color(p.hotInk), Color(p.hot), rampBoxes(d.temp) { d.copy(temp = it) })
+    Row(
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val coldName = if (p.dark) "Line white below" else "Line black below"
+        Caption(coldName, Modifier.weight(1f), maxLines = 2)
+        NumberBox(d.lineCold.text, { onChange(d.copy(lineCold = d.lineCold.copy(text = it))) }, coldName, Modifier.width(textDp(52f)))
+        Caption("Line red above", Modifier.weight(1f), align = TextAlign.End, maxLines = 2)
+        NumberBox(d.lineHot.text, { onChange(d.copy(lineHot = d.lineHot.copy(text = it))) }, "Line red above", Modifier.width(textDp(52f)))
+    }
+    FactorRow("Dew ${d.unit.suffix}", Color(p.dewInk), Color(p.dew), rampBoxes(d.dew) { d.copy(dew = it) })
+    FactorRow(
+        "AQI", Color(p.aqiInk), Color(p.aqi),
+        listOf(
+            null, null, RampBox("full to", d.aqiFull) { onChange(d.copy(aqiFull = it)) }, RampBox("0 above", d.aqiZero) { onChange(d.copy(aqiZero = it)) },
+        ),
+    )
+    FactorRow(
+        "Rain %", Color(p.rainInk), Color(p.rain),
+        listOf(
+            null, null, RampBox("full to", d.rainFull) { onChange(d.copy(rainFull = it)) }, RampBox("0 above", d.rainZero) { onChange(d.copy(rainZero = it)) },
+        ),
+    )
+}
+
+private class RampBox(val name: String, val text: String, val onType: (String) -> Unit)
+
+private const val FACTOR_W = 62f
+
+/** A factor's corners over the shape they make: the score is full where the band is, and gone past its ends. */
+@Composable
+private fun FactorRow(name: String, ink: Color, fill: Color, boxes: List<RampBox?>) {
+    val values = boxes.map { it?.text?.number() }
+    val given = values.filterNotNull()
+    val ordered = given.zipWithNext().all { (a, b) -> a <= b }
+    val track = Color(Skin.palette.alt)
+    Column(Modifier.topRule().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Body(name, Modifier.width(textDp(FACTOR_W) - 6.dp), ink, FontWeight.SemiBold, maxLines = 1)
+            boxes.forEach { box ->
+                if (box == null) Box(Modifier.weight(1f))
+                else NumberBox(box.text, box.onType, "$name, ${box.name}", Modifier.weight(1f), signed = boxes[0] != null)
+            }
+        }
+        Row {
+            Box(Modifier.width(textDp(FACTOR_W)))
+            Box(
+                Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(2.dp)).drawBehind {
+                    drawRect(track)
+                    if (!ordered || given.size < 2) return@drawBehind
+                    val low = values[0]?.let { it - (given.last() - it) * 0.12 } ?: 0.0
+                    val high = given.last() + (given.last() - low) * 0.12
+                    if (high <= low) return@drawBehind
+                    fun x(v: Double) = ((v - low) / (high - low) * size.width).toFloat()
+                    val left = values[0]?.let { listOf(x(it), x(values[1] ?: it)) } ?: listOf(0f, 0f)
+                    drawPath(
+                        Path().apply {
+                            moveTo(left[0], size.height)
+                            lineTo(left[1], 0f)
+                            lineTo(x(given[given.size - 2]), 0f)
+                            lineTo(x(given.last()), size.height)
+                            close()
+                        },
+                        fill,
+                    )
+                },
+            )
+        }
+        if (!ordered) Caption("each number has to be at least the one before it", color = Color(Skin.palette.red), maxLines = 2)
+    }
+}
+
+@Composable
+private fun SourcesSection(d: SettingsDraft, keys: Set<String>, onChange: (SettingsDraft) -> Unit, onKey: (SecretsStore.Key) -> Unit) =
+    Section("Sources", "now = weighted median, 0 = ignored") {
+        Row(Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f))
+            if (!largeType()) Caption("key", Modifier.width(textDp(KEY_W)))
+            Caption("weight", Modifier.width(textDp(WEIGHT_W)), align = TextAlign.Center)
+        }
+        AppConfig.KNOWN_SOURCES.forEach { source ->
+            val info = sourceInfo(source)
+            val key = keyFor(source)
+            Row(
+                Modifier.fillMaxWidth().topRule().heightIn(min = 44.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (largeType()) {
+                    Column(Modifier.weight(1f)) {
+                        Body(info.name, weight = FontWeight.Medium, maxLines = 1)
+                        KeyState(key, source in keys, Modifier, onKey)
+                    }
+                } else {
+                    Body(info.name, Modifier.weight(1f), weight = FontWeight.Medium, maxLines = 1)
+                    KeyState(key, source in keys, Modifier.width(textDp(KEY_W)), onKey)
+                }
+                WeightStepper(info.name, d.weights.getValue(source)) { onChange(d.copy(weights = d.weights + (source to it))) }
+            }
+        }
     }
 
-    private fun field(id: Int): EditText = findViewById(id)
-    private fun trimNum(d: Double) = if (d % 1.0 == 0.0) d.toInt().toString() else d.toString()
+@Composable
+private fun KeyState(key: SecretsStore.Key?, saved: Boolean, modifier: Modifier, onKey: (SecretsStore.Key) -> Unit) {
+    val p = Skin.palette
+    Row(
+        modifier.then(if (key == null) Modifier else Modifier.heightIn(min = 40.dp).clickable(role = Role.Button) { onKey(key) }),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (key != null) Glyph(if (saved) R.drawable.ic_key else R.drawable.ic_plus, null, 13.dp, Color(p.accent))
+        Caption(
+            if (key == null) "none needed" else if (saved) "saved, change" else "add free key",
+            color = Color(if (key == null) p.muted else p.accentInk),
+        )
+    }
+}
+
+private const val KEY_W = 92f
+private const val WEIGHT_W = 122f
+
+/** Whole steps from the buttons; the number itself takes any decimal from 0 to 10. */
+@Composable
+private fun WeightStepper(name: String, text: String, onChange: (String) -> Unit) {
+    fun step(by: Int) = onChange(plain(((text.number() ?: 1.0) + by).coerceIn(0.0, 10.0)))
+    val p = Skin.palette
+    Row(
+        Modifier.width(textDp(WEIGHT_W)).clip(ControlShape).background(Color(p.alt)), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconAction(R.drawable.ic_minus, "Less weight for $name") { step(-1) }
+        NumberBox(text, onChange, "Weight of $name", Modifier.weight(1f), signed = false)
+        IconAction(R.drawable.ic_plus, "More weight for $name") { step(1) }
+    }
+}
+
+@Composable
+private fun PlacesSection() = Section("Places and widgets") {
+    val context = LocalContext.current
+    val places = Locations.load(context)
+    val names = places.take(3).joinToString { it.label } + if (places.size > 3) " +${places.size - 3}" else ""
+    LinkRow("Locations", names, rule = false) { context.startActivity(Intent(context, LocationsActivity::class.java)) }
+    val widgets = ForecastWidgetProvider.widgetIds(context)
+    if (widgets.isEmpty()) SettingRow("Widget") { Caption("none on the home screen") }
+    widgets.forEach { id ->
+        val widget = ForecastWidgetConfig.load(context, id)
+        LinkRow("Widget, ${ForecastWidgetProvider.locationOf(context, id).label}", "${widget.hours} h, ${widget.theme.label.lowercase()}") {
+            context.startActivity(
+                Intent(context, ForecastWidgetSettingsActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinkRow(label: String, detail: String, rule: Boolean = true, onClick: () -> Unit) =
+    SettingRow(label, Modifier.clickable(role = Role.Button, onClick = onClick), rule) {
+        Caption(detail, Modifier.widthIn(max = 200.dp), align = TextAlign.End)
+        Glyph(R.drawable.ic_open, null, 15.dp, Color(Skin.palette.faint))
+    }
+
+/** The frame every dialog shares. */
+@Composable
+internal fun CardDialog(title: String, onDismiss: () -> Unit, corner: @Composable () -> Unit = {}, content: @Composable () -> Unit) =
+    Dialog(onDismiss) {
+        Card {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Title(title, Modifier.weight(1f), size = 17.sp)
+                    corner()
+                }
+                content()
+            }
+        }
+    }
+
+@Composable
+internal fun KeyDialog(key: SecretsStore.Key, saved: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val context = LocalContext.current
+    // Plain remember on purpose: saved instance state would write a typed key to disk elsewhere.
+    var text by remember { mutableStateOf(saved) }
+    var shown by remember { mutableStateOf(false) }
+    CardDialog("${sourceInfo(key.id).name} key", onDismiss, corner = {
+        TextAction("Get a free key") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(key.signupUrl))) } }
+    }) {
+        Field(
+            text, { text = it }, "Key", Modifier.fillMaxWidth(), hint = "paste the key",
+            keyboard = KeyboardOptions(autoCorrect = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            actions = KeyboardActions(onDone = { onSave(text) }),
+            transform = if (shown) VisualTransformation.None else PasswordVisualTransformation(),
+        ) {
+            IconAction(if (shown) R.drawable.ic_hide else R.drawable.ic_show, if (shown) "Hide the key" else "Show the key") { shown = !shown }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (saved.isNotEmpty()) SecondaryButton("Remove", height = 36.dp, ink = Color(Skin.palette.red)) { onSave("") }
+            Spring()
+            SecondaryButton("Cancel", height = 36.dp, onClick = onDismiss)
+            PrimaryButton("Save", height = 36.dp, enabled = text.trim() != saved) { onSave(text) }
+        }
+    }
 }

@@ -7,44 +7,30 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.res.ResourcesCompat
 
-/**
- * The three type families of the design system.
- *
- * The split is a rule, not a preference: [Heading] is for headings only, [Ui] for labels and
- * row text at 12sp and up, and [Mono] for *every* number, time and axis label. Mono is the
- * only family allowed below 12sp — the 9sp annotation and 11sp micro steps exist solely for
- * chart furniture, and a sans label at those sizes is unreadable on a widget.
- */
-val Heading = FontFamily(
-    Font(R.font.piazzolla_regular, FontWeight.Normal),
-    Font(R.font.piazzolla_semibold, FontWeight.SemiBold),
-)
+/** Screen, sheet, dialog and section titles, and attention messages. */
+val Heading = FontFamily(Font(R.font.piazzolla_semibold, FontWeight.SemiBold))
 
+/** Labels, buttons and settings. */
 val Ui = FontFamily(
-    Font(R.font.instrument_sans_regular, FontWeight.Normal),
-    Font(R.font.instrument_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_medium, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_bold, FontWeight.Bold),
 )
 
-val Mono = FontFamily(
-    Font(R.font.plex_mono_regular, FontWeight.Normal),
-    Font(R.font.plex_mono_semibold, FontWeight.SemiBold),
+/** Data: rows, readouts, captions, tables and everything written on a graph. */
+val Condensed = FontFamily(
+    Font(R.font.barlow_semi_condensed_regular, FontWeight.Normal),
+    Font(R.font.barlow_semi_condensed_medium, FontWeight.Medium),
+    Font(R.font.barlow_semi_condensed_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_semi_condensed_bold, FontWeight.Bold),
 )
 
-/**
- * The same families as [android.graphics.Typeface], for the widget canvases — RemoteViews
- * render through a Bitmap, so widget text is drawn with Paint rather than composed.
- * Loading a font resource costs a resource lookup and a parse, so each is fetched once.
- */
-object WidgetType {
-    private val cache = HashMap<Int, Typeface>()
+/** [Condensed] for the graphs, which draw with Paint so the app and the widget share them. */
+class GraphType(ctx: Context) {
+    val medium: Typeface = load(ctx, R.font.barlow_semi_condensed_medium)
+    val semibold: Typeface = load(ctx, R.font.barlow_semi_condensed_semibold)
+    val bold: Typeface = load(ctx, R.font.barlow_semi_condensed_bold)
 
-    private fun of(ctx: Context, resId: Int): Typeface = synchronized(cache) {
-        cache.getOrPut(resId) {
-            ResourcesCompat.getFont(ctx, resId) ?: Typeface.DEFAULT
-        }
-    }
-
-    fun ui(ctx: Context): Typeface = of(ctx, R.font.instrument_sans_regular)
-    fun mono(ctx: Context): Typeface = of(ctx, R.font.plex_mono_regular)
-    fun monoBold(ctx: Context): Typeface = of(ctx, R.font.plex_mono_semibold)
+    private fun load(ctx: Context, res: Int) = ResourcesCompat.getFont(ctx, res) ?: Typeface.DEFAULT
 }

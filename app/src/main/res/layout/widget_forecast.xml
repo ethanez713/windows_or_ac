@@ -18,30 +18,26 @@
         android:id="@+id/forecast_panel"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="10dp"
         android:scaleType="fitCenter"
-        android:contentDescription="Weather for the hours ahead" />
+        android:contentDescription="@string/forecast_widget_label" />
 
     <TextView
         android:id="@+id/forecast_empty"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:fontFamily="@font/instrument_sans_regular"
+        android:fontFamily="@font/barlow_semi_condensed_medium"
         android:textSize="13sp"
         android:visibility="gone"
-        android:text="Loading…" />
+        android:text="@string/forecast_widget_loading" />
 
-    <!-- 13dp glyph in a 28dp target, inset into the card padding. The icon itself
-         is drawn into the panel bitmap; this is only the tap area. An ImageView with no
+    <!-- The icon is drawn into the panel bitmap; this is only its tap area. An ImageView with no
          source rather than a bare View: RemoteViews refuses to inflate android.view.View
          ("Class not allowed to be inflated"), which fails the whole widget. -->
     <ImageView
         android:id="@+id/forecast_refresh"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="3dp"
-        android:layout_marginBottom="3dp"
-        android:contentDescription="Refresh now" />
+        android:contentDescription="@string/refresh" />
 </FrameLayout>

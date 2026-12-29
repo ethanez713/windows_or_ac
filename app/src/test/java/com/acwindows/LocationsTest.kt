@@ -30,7 +30,7 @@ class LocationsTest {
         assertEquals(1, list.size)
         assertTrue(list[0].isCurrent)
         assertEquals(Locations.CURRENT_ID, Locations.selected(ctx).id)
-        assertEquals("Current location", list[0].label)
+        assertEquals("Here", list[0].label)
     }
 
     @Test

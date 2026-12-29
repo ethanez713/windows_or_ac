@@ -30,6 +30,7 @@ internal object ProviderJson {
             dewPointF = cur.dbl("dew_point_2m"),
             windMph = cur.dbl("wind_speed_10m"),
             aqi = airQuality?.optJSONObject("current")?.dbl("us_aqi")?.roundToInt(),
+            readAtMs = unixMs(cur),
         )
     }
 
@@ -84,6 +85,7 @@ internal object ProviderJson {
             dewPointF = cToF(p.quantity("dewpoint")),
             humidityPct = p.quantity("relativeHumidity"),
             windMph = p.quantity("windSpeed")?.let { it * MPH_PER_KMH },
+            readAtMs = isoMs(p.optString("timestamp")),
         )
     }
 
@@ -109,6 +111,7 @@ internal object ProviderJson {
             humidityPct = rh,
             dewPointF = cToF(dewPointC(tempC, rh)),
             windMph = now.dbl("wind_speed")?.let { it * MPH_PER_MPS },
+            readAtMs = isoMs(series.getJSONObject(0).optString("time")),
         )
     }
 
@@ -137,6 +140,7 @@ internal object ProviderJson {
             humidityPct = v.dbl("humidity"),
             windMph = v.dbl("windSpeed"),
             aqi = v.dbl("epaIndex")?.roundToInt(),
+            readAtMs = isoMs(realtime.getJSONObject("data").optString("time")),
         )
     }
 
@@ -171,6 +175,7 @@ internal object ProviderJson {
             dewPointF = cur.dbl("dewPoint"),
             humidityPct = cur.dbl("humidity")?.let { it * 100 },   // API returns 0–1
             windMph = cur.dbl("windSpeed"),
+            readAtMs = unixMs(cur),
         )
     }
 
@@ -207,6 +212,10 @@ internal object ProviderJson {
     /** [hourKey] of a timestamp carrying its own offset ("2026-08-02T14:00:00-04:00"), as NWS sends. */
     fun offsetHourKey(iso: String, zone: ZoneId): String? =
         runCatching { hourKey(OffsetDateTime.parse(iso).toInstant(), zone) }.getOrNull()
+
+    private fun unixMs(o: JSONObject): Long? = o.optLong("time").takeIf { it > 0 }?.let { it * 1000 }
+
+    private fun isoMs(iso: String): Long? = runCatching { OffsetDateTime.parse(iso).toInstant().toEpochMilli() }.getOrNull()
 
     // ---- values
 

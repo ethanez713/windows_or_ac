@@ -53,17 +53,21 @@ object LocationProvider {
      * Deliberately answered from the settings and the permission/provider state rather than
      * from whether the last fetch actually got a fix: without ACCESS_BACKGROUND_LOCATION the
      * widget's background refresh is handed no fix at all (see [AppConfig.loadResolved]), so
-     * a per-fetch answer would flap between LIVE and UNAVAILABLE every ten minutes while
+     * a per-fetch answer would flap every ten minutes while
      * following the phone perfectly well. [LIVE] therefore means "set to follow the phone,
      * and able to" — a fix that is one app-launch stale is still live.
      */
     enum class LocationMode(val iconRes: Int, val label: String) {
-        LIVE(R.drawable.ic_location, "Live location"),
-        UNAVAILABLE(R.drawable.ic_location_off, "Location unavailable"),
+        LIVE(R.drawable.ic_location, "Follows your phone"),
+        OFF(R.drawable.ic_location_off, "Location is off"),
+        NOT_ALLOWED(R.drawable.ic_location_off, "Location is not allowed"),
     }
 
-    fun mode(context: Context): LocationMode =
-        if (hasPermission(context) && anyProviderEnabled(context)) LocationMode.LIVE else LocationMode.UNAVAILABLE
+    fun mode(context: Context): LocationMode = when {
+        !hasPermission(context) -> LocationMode.NOT_ALLOWED
+        !anyProviderEnabled(context) -> LocationMode.OFF
+        else -> LocationMode.LIVE
+    }
 
     /** True while at least one fix source is switched on — i.e. location isn't off system-wide. */
     private fun anyProviderEnabled(context: Context): Boolean = runCatching {

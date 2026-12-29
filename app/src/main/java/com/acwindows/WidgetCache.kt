@@ -16,7 +16,6 @@ data class Snapshot(
     val scores: List<Double> = emptyList(),
     val times: List<String> = emptyList(),
     /** Per hour, the [Factor] ordinal holding the score down; -1 for none. */
-    val worst: List<Int> = emptyList(),
     val isDay: List<Boolean> = emptyList(),
     val precipProb: List<Double> = emptyList(),   // % chance; 0 when no source supplied it
     val precipIn: List<Double> = emptyList(),     // inches that hour; 0 when unknown
@@ -91,7 +90,6 @@ object WidgetCache {
             .put("aqi", s.aqi ?: JSONObject.NULL)
             .put("scores", JSONArray(s.scores))
             .put("times", JSONArray(s.times))
-            .put("worst", JSONArray(s.worst))
             .put("isDay", JSONArray(s.isDay))
             .put("precipProb", JSONArray(s.precipProb))
             .put("precipIn", JSONArray(s.precipIn))
@@ -133,7 +131,6 @@ object WidgetCache {
                 aqi = if (o.isNull("aqi")) null else o.getInt("aqi"),
                 scores = dblList("scores"),
                 times = strList("times"),
-                worst = intList("worst"),
                 isDay = boolList("isDay"),
                 precipProb = optDblList("precipProb"),
                 precipIn = optDblList("precipIn"),

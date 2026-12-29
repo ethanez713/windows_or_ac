@@ -4,261 +4,214 @@ import android.content.Context
 import android.content.res.Configuration
 
 /**
- * The design system's colour tokens, for both
- * the Compose screens and the widget canvases. Everything is an ARGB `Int` because the
- * widgets draw with [android.graphics.Paint]; Compose call sites wrap with `Color(token)`.
+ * Every colour the app and the widget draw, as ARGB ints because the graphs are drawn with
+ * [android.graphics.Paint]; [Skin] is the Compose face of the active set. The rules are in
+ * docs/DESIGN.md.
  *
- * docs/DESIGN.md has the rules behind them. The split between [Data] and [Chrome] is load-bearing. Chrome is the theme and may be
- * restyled freely. Data colours carry meanings the reader already knows — this hue is the
- * dew point, that one is rain — so they are NOT theme accents and must never be swapped for
- * one. Only their lightness step changes between light and dark, which is why the light
- * values are 700-level rather than the dark theme's 400s: every graphical mark has to clear
- * 3:1 against its own card ground, and the 400s do not on paper.
+ * A series hue ([hot], [dew], [rain], ...) fills a mark. The matching `...Ink` writes text in
+ * that series: on the light panel most fills are too pale to read as small type.
  */
+class Palette(
+    val dark: Boolean,
+    val bg: Int,
+    val panel: Int,
+    val alt: Int,
+    val line: Int,
+    val grid: Int,
+    val night: Int,
+    val day: Int,
+    /** Stands in for the wallpaper behind a widget preview. */
+    val wallpaper: Int,
+    val ink: Int,
+    val muted: Int,
+    /** Icons, handles and dashes only; it does not clear the text floor. */
+    val faint: Int,
+    val accent: Int,
+    val onAccent: Int,
+    val accentBg: Int,
+    val hot: Int,
+    val cold: Int,
+    val dew: Int,
+    val rain: Int,
+    val aqi: Int,
+    val uv: Int,
+    val red: Int,
+    val storm: Int,
+    val cloud: Int,
+    val accentInk: Int = accent,
+    val hotInk: Int = hot,
+    val coldInk: Int = cold,
+    val dewInk: Int = dew,
+    val rainInk: Int = rain,
+    val aqiInk: Int = aqi,
+    val uvInk: Int = uv,
+) {
+    fun mark(factor: Factor, cold: Boolean = false): Int = when (factor) {
+        Factor.TEMP -> if (cold) this.cold else hot
+        Factor.DEW -> dew
+        Factor.AQI -> aqi
+        Factor.RAIN -> rain
+    }
+
+    fun ink(factor: Factor, cold: Boolean = false): Int = when (factor) {
+        Factor.TEMP -> if (cold) coldInk else hotInk
+        Factor.DEW -> dewInk
+        Factor.AQI -> aqiInk
+        Factor.RAIN -> rainInk
+    }
+
+    /** The EPA categories, from the hues already in the set. */
+    fun aqiBand(value: Int): Int = when {
+        value <= 50 -> uv
+        value <= 100 -> aqi
+        value <= 150 -> hot
+        value <= 200 -> red
+        else -> storm
+    }
+
+    fun aqiBandInk(value: Int): Int = when {
+        value <= 50 -> uvInk
+        value <= 100 -> aqiInk
+        value <= 150 -> hotInk
+        value <= 200 -> red
+        else -> storm
+    }
+
+    /** The WHO exposure categories. An index that rounds to none reads as night. */
+    fun uvBand(index: Double): Int = when {
+        index < 0.2 -> night
+        index < 3 -> uv
+        index < 6 -> aqi
+        index < 8 -> hot
+        index < 11 -> red
+        else -> storm
+    }
+
+    fun cloudBand(pct: Double): Int =
+        Tokens.mix(night, cloud, (pct / 100).toFloat().coerceIn(MIN_CLOUD_TINT, 1f))
+
+    /** Black or white, whichever reads better on [fill]. */
+    fun inkOn(fill: Int): Int =
+        if (Tokens.contrastRatio(BLACK, fill) >= Tokens.contrastRatio(WHITE, fill)) BLACK else WHITE
+
+    private companion object {
+        const val BLACK = 0xFF000000.toInt()
+        const val WHITE = 0xFFFFFFFF.toInt()
+
+        /** A clear hour still shows as a cell, unlike an hour with no reading. */
+        const val MIN_CLOUD_TINT = 0.05f
+    }
+}
+
 object Tokens {
 
-    /** Series hues. One value per theme; the *meaning* never changes. */
-    class Data(
-        val temp: Int,
-        val dew: Int,
-        val aqi: Int,
-        val rain: Int,
-        val score: Int,
-        val now: Int,
-        val storm: Int,
-        val blockedBase: Int,
-        /** UV readout identity — sunlight, not the WHO ramp (a low index would paint green). */
-        val sun: Int,
-        /** Cloud-cover readout identity — the halftone's white, darkened on paper. */
-        val cloud: Int,
-        /**
-         * Hues for dew and rain on a blocked score bar only. [blockedBar] mixes just 38% of a
-         * hue into the grey, so the line colours above came out too alike; these are pushed
-         * to a near-white and a navy so the two stay apart. They are never drawn as a mark
-         * on their own, so they sit outside the 3:1 floor.
-         */
-        val dewBar: Int,
-        val rainBar: Int,
-        /**
-         * A score bar or score-strip hour held down by cold: an ice blue, used at full
-         * strength (not through [blockedBar]) so it never reads as the dew grey or rain navy.
-         * The day-card bar carries white snowflakes on it; the strip is plain.
-         */
-        val coldBar: Int,
-        /** The raindrops drawn on a rain-blocked day-card bar, over its navy fill. */
-        val rainDrop: Int,
-    )
-
-    /** Everything that isn't data. This *is* the theme. */
-    class Chrome(
-        val card: Int,
-        val ground: Int,
-        val sunken: Int,
-        val heading: Int,
-        val body: Int,
-        val muted: Int,
-        val faint: Int,
-        val hairline: Int,
-        /** Marker band behind the limiting factor in the forecast header. */
-        val marker: Int,
-        /**
-         * The day/night band fill, and which half wears it. A small ink lift that must lift
-         * AWAY from the ground — a dark tint on light paper, a light tint on dark ground — so
-         * the tinted half reads as brighter daylight in either theme; a dark tint on dark
-         * ground is invisible.
-         */
-        val bandTint: Int,
-        val bandOnNight: Boolean,
-        /**
-         * Selection controls, straight from the Ethan design system: the brand orange fill
-         * (`--accent`, identical in both themes) under its warm-white label (`--on-accent`),
-         * and the warm-grey resting control (`--ink-050` fill, `--ink-200` border, `--ink-600`
-         * label). Warm white on orange is 2.8:1 — the system's one sanctioned exception, for
-         * control and badge labels only.
-         */
-        val accent: Int,
-        val onAccent: Int,
-        val control: Int,
-        val controlBorder: Int,
-        val controlText: Int,
-    )
-
-    private val LIGHT_DATA = Data(
-        temp = 0xFFB45309.toInt(),
-        dew = 0xFF555299.toInt(),
-        aqi = 0xFF15803D.toInt(),
-        rain = 0xFF0369A1.toInt(),
-        score = 0xFF047857.toInt(),
-        now = 0xFF92400E.toInt(),
-        storm = 0xFF6D28D9.toInt(),
-        blockedBase = 0xFF8893A1.toInt(),
-        sun = 0xFFA16207.toInt(),
-        cloud = 0xFF64748B.toInt(),
-        dewBar = 0xFFF1F3F9.toInt(),
-        rainBar = 0xFF1E3A8A.toInt(),
-        coldBar = 0xFF5AB8E4.toInt(),
-        rainDrop = 0xFF7DD3FC.toInt(),
-    )
-
-    private val DARK_DATA = Data(
-        temp = 0xFFFB923C.toInt(),
-        dew = 0xFFA9B0DA.toInt(),
-        aqi = 0xFF4ADE80.toInt(),
-        rain = 0xFF38BDF8.toInt(),
-        score = 0xFF34D399.toInt(),
-        now = 0xFFFBBF24.toInt(),
+    private val DARK = Palette(
+        dark = true,
+        bg = 0xFF0B0F13.toInt(),
+        panel = 0xFF131A20.toInt(),
+        alt = 0xFF1E2830.toInt(),
+        line = 0xFF222D36.toInt(),
+        grid = 0xFF33414C.toInt(),
+        night = 0xFF080B0E.toInt(),
+        day = 0xFF182129.toInt(),
+        wallpaper = 0xFF26323B.toInt(),
+        ink = 0xFFEEF2F5.toInt(),
+        muted = 0xFFA3AFBA.toInt(),
+        faint = 0xFF7F8C98.toInt(),
+        accent = 0xFF36D1BE.toInt(),
+        onAccent = 0xFF04231F.toInt(),
+        accentBg = 0xFF123A37.toInt(),
+        hot = 0xFFFF9C52.toInt(),
+        cold = 0xFF8FD3F0.toInt(),
+        dew = 0xFFB0B6EE.toInt(),
+        rain = 0xFF4DB8F7.toInt(),
+        aqi = 0xFFE8D24A.toInt(),
+        uv = 0xFF7CCB5A.toInt(),
+        red = 0xFFFF7A70.toInt(),
         storm = 0xFFA78BFA.toInt(),
-        blockedBase = 0xFF606B7A.toInt(),
-        sun = 0xFFFBBF24.toInt(),
-        cloud = CloudRamp.CLOUD,
-        dewBar = 0xFFF4F5FA.toInt(),
-        rainBar = 0xFF1E3A8A.toInt(),
-        coldBar = 0xFF8FD3F0.toInt(),
-        rainDrop = 0xFF5CC2F2.toInt(),
+        cloud = 0xFFC8D2DB.toInt(),
     )
 
-    private val LIGHT_CHROME = Chrome(
-        card = 0xFFFDFCF9.toInt(),
-        ground = 0xFFF8F6F1.toInt(),
-        sunken = 0xFFF1EDE5.toInt(),
-        heading = 0xFF211D18.toInt(),
-        body = 0xFF3E3830.toInt(),
-        muted = 0xFF5F7080.toInt(),
-        faint = 0xFF6B7A8A.toInt(),
-        hairline = 0xFFE8E2D8.toInt(),
-        marker = 0xFFFED7AA.toInt(),
-        bandTint = argb(15, 33, 29, 24),
-        bandOnNight = true,
-        accent = 0xFFDD7A32.toInt(),
-        onAccent = 0xFFFFF8F1.toInt(),
-        control = 0xFFF2EFE8.toInt(),
-        controlBorder = 0xFFD8D1C5.toInt(),
-        controlText = 0xFF574F45.toInt(),
+    private val LIGHT = Palette(
+        dark = false,
+        bg = 0xFFF1F4F6.toInt(),
+        panel = 0xFFFFFFFF.toInt(),
+        alt = 0xFFE1E7EB.toInt(),
+        line = 0xFFD5DDE2.toInt(),
+        grid = 0xFFC3CDD4.toInt(),
+        night = 0xFFE3E9ED.toInt(),
+        day = 0xFFFFFFFF.toInt(),
+        wallpaper = 0xFFB9C8D2.toInt(),
+        ink = 0xFF121A20.toInt(),
+        muted = 0xFF4F5C67.toInt(),
+        faint = 0xFF6B7884.toInt(),
+        accent = 0xFF00796B.toInt(),
+        onAccent = 0xFFFFFFFF.toInt(),
+        accentBg = 0xFFCDEBE6.toInt(),
+        hot = 0xFFB8500A.toInt(),
+        cold = 0xFF2E88AE.toInt(),
+        dew = 0xFF565BA8.toInt(),
+        rain = 0xFF0F6DB0.toInt(),
+        aqi = 0xFFA98900.toInt(),
+        uv = 0xFF3F8A22.toInt(),
+        red = 0xFFB3261E.toInt(),
+        storm = 0xFF6D28D9.toInt(),
+        cloud = 0xFF5E6B77.toInt(),
+        accentInk = 0xFF006659.toInt(),
+        hotInk = 0xFF9E4308.toInt(),
+        coldInk = 0xFF1B6786.toInt(),
+        dewInk = 0xFF4F549F.toInt(),
+        rainInk = 0xFF0D619D.toInt(),
+        aqiInk = 0xFF735D00.toInt(),
+        uvInk = 0xFF2C6A14.toInt(),
     )
 
-    private val DARK_CHROME = Chrome(
-        card = 0xFF232019.toInt(),
-        ground = 0xFF1A1712.toInt(),
-        sunken = 0xFF12100C.toInt(),
-        heading = 0xFFF7F4ED.toInt(),
-        body = 0xFFD6D0C5.toInt(),
-        muted = 0xFFB4AEA2.toInt(),
-        faint = 0xFF9A9385.toInt(),
-        hairline = argb(26, 247, 244, 237),
-        marker = 0xFF493B31.toInt(),
-        bandTint = argb(22, 247, 244, 237),
-        bandOnNight = false,
-        accent = 0xFFDD7A32.toInt(),
-        onAccent = 0xFFFFF8F1.toInt(),
-        control = 0xFF2A2620.toInt(),
-        controlBorder = 0xFF423D34.toInt(),
-        controlText = 0xFFB4AEA2.toInt(),
-    )
-
-    fun data(dark: Boolean): Data = if (dark) DARK_DATA else LIGHT_DATA
-
-    fun chrome(dark: Boolean): Chrome = if (dark) DARK_CHROME else LIGHT_CHROME
+    fun of(dark: Boolean): Palette = if (dark) DARK else LIGHT
 
     fun isDarkTheme(ctx: Context): Boolean =
         (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
 
     /**
-     * A blocked score bar: the neutral [Data.blockedBase] carrying just enough of the
-     * limiting factor's hue to say *why* the hour is closed, without ever being mistaken
-     * for the vivid open colour. Mixed in linear sRGB so the result doesn't muddy.
+     * How much of its hour a rain column covers, so a tall thin column reads as likely
+     * drizzle and a tall wide one as a downpour. Steps rather than a scale: at this size only
+     * a few widths can be told apart.
      */
-    fun blockedBar(d: Data, limitingFactorHue: Int): Int = lerpLinear(d.blockedBase, limitingFactorHue, 0.38f)
-
-    /** Per-factor hue for the labels that name what blocked an hour. */
-    fun factorHue(d: Data, factor: Factor): Int = when (factor) {
-        Factor.TEMP -> d.temp
-        Factor.DEW -> d.dew
-        Factor.AQI -> d.aqi
-        Factor.RAIN -> d.rain
+    fun rainWidth(inchesPerHour: Double): Float = when {
+        inchesPerHour >= 0.3 -> 1f
+        inchesPerHour >= 0.1 -> 0.8f
+        inchesPerHour >= 0.05 -> 0.55f
+        else -> 0.3f
     }
 
-    /** [factorHue], except dew and rain use their own blocked-bar hues. */
-    fun barHue(d: Data, factor: Factor): Int = when (factor) {
-        Factor.DEW -> d.dewBar
-        Factor.RAIN -> d.rainBar
-        else -> factorHue(d, factor)
-    }
-
-    /**
-     * Width in dp of a rain mark, shared by the widget and the app so one rate reads at one
-     * width. Absolute thresholds, stepped wide enough to tell apart.
-     */
-    fun rainMarkDp(inchesPerHour: Double): Float = when {
-        inchesPerHour >= 0.3 -> 9f
-        inchesPerHour >= 0.1 -> 6f
-        inchesPerHour >= 0.05 -> 3f
-        else -> 1f
-    }
-
-    /** Every graphical mark must clear this against its own card ground. */
+    /** Every graphical mark must clear this against its own ground. */
     const val MIN_MARK_CONTRAST = 3.0
+    const val MIN_TEXT_CONTRAST = 4.5
 
-    fun argb(a: Int, r: Int, g: Int, b: Int): Int =
-        (a and 0xFF shl 24) or (r and 0xFF shl 16) or (g and 0xFF shl 8) or (b and 0xFF)
+    fun withAlpha(c: Int, alpha: Float): Int =
+        (c and 0x00FFFFFF) or ((alpha.coerceIn(0f, 1f) * 255).toInt() shl 24)
 
-    fun alpha(c: Int) = c ushr 24 and 0xFF
-    fun red(c: Int) = c shr 16 and 0xFF
-    fun green(c: Int) = c shr 8 and 0xFF
-    fun blue(c: Int) = c and 0xFF
-
-    private fun toLinear(c: Int): Double {
-        val s = c / 255.0
-        return if (s <= 0.04045) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
-    }
-
-    private fun fromLinear(v: Double): Int {
-        val s = if (v <= 0.0031308) v * 12.92 else 1.055 * Math.pow(v, 1 / 2.4) - 0.055
-        return (s.coerceIn(0.0, 1.0) * 255).toInt()
-    }
-
-    fun lerpLinear(a: Int, b: Int, t: Float): Int {
-        fun ch(ca: Int, cb: Int): Int =
-            fromLinear(toLinear(ca) + (toLinear(cb) - toLinear(ca)) * t)
-        return argb(
-            Math.round(alpha(a) + (alpha(b) - alpha(a)) * t),
-            ch(red(a), red(b)), ch(green(a), green(b)), ch(blue(a), blue(b)),
-        )
-    }
-
-    /**
-     * A [weights]-proportioned blend of several opaque colours, mixed in linear sRGB so the
-     * result doesn't muddy — the forecast score strip mixes each bad factor's hue by how much
-     * it's holding the hour back. A zero weight-sum returns the first colour unchanged.
-     */
-    fun mixLinear(colors: IntArray, weights: DoubleArray): Int {
-        val total = weights.sum()
-        if (total <= 0.0 || colors.isEmpty()) return colors.firstOrNull() ?: 0
-        var r = 0.0; var g = 0.0; var b = 0.0
-        for (i in colors.indices) {
-            val w = weights[i] / total
-            r += toLinear(red(colors[i])) * w
-            g += toLinear(green(colors[i])) * w
-            b += toLinear(blue(colors[i])) * w
+    fun mix(a: Int, b: Int, t: Float): Int {
+        fun ch(shift: Int): Int {
+            val x = a ushr shift and 0xFF
+            val y = b ushr shift and 0xFF
+            return Math.round(x + (y - x) * t) shl shift
         }
-        return argb(255, fromLinear(r), fromLinear(g), fromLinear(b))
+        return ch(24) or ch(16) or ch(8) or ch(0)
     }
 
-    /** Plain per-channel sRGB mix — what the AQI ramp interpolates in. */
-    fun lerpSrgb(a: Int, b: Int, t: Float): Int = argb(
-        Math.round(alpha(a) + (alpha(b) - alpha(a)) * t),
-        Math.round(red(a) + (red(b) - red(a)) * t),
-        Math.round(green(a) + (green(b) - green(a)) * t),
-        Math.round(blue(a) + (blue(b) - blue(a)) * t),
-    )
+    private fun luminance(c: Int): Double {
+        fun linear(v: Int): Double {
+            val s = v / 255.0
+            return if (s <= 0.04045) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(c shr 16 and 0xFF) + 0.7152 * linear(c shr 8 and 0xFF) + 0.0722 * linear(c and 0xFF)
+    }
 
-    private fun relLuminance(c: Int): Double =
-        0.2126 * toLinear(red(c)) + 0.7152 * toLinear(green(c)) + 0.0722 * toLinear(blue(c))
-
-    /** WCAG contrast ratio, for asserting the 3:1 floor in tests. */
+    /** WCAG contrast ratio. */
     fun contrastRatio(fg: Int, bg: Int): Double {
-        val a = relLuminance(fg)
-        val b = relLuminance(bg)
+        val a = luminance(fg)
+        val b = luminance(bg)
         return (maxOf(a, b) + 0.05) / (minOf(a, b) + 0.05)
     }
 }

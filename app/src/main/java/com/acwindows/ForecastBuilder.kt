@@ -1,7 +1,5 @@
 package com.acwindows
 
-import java.time.LocalTime
-
 /**
  * Builds a scored [Forecast] from hourly series. Open-Meteo supplies the rows; every other feed
  * only votes on the rain fields (see [median]).
@@ -10,48 +8,6 @@ object ForecastBuilder {
 
     fun hour(iso: String): Int =
         if (iso.length >= 13) iso.substring(11, 13).toIntOrNull() ?: -1 else -1
-
-    private fun minute(iso: String): Int =
-        if (iso.length >= 16) iso.substring(14, 16).toIntOrNull() ?: 0 else 0
-
-    fun fmtHour(iso: String): String {
-        val h = hour(iso)
-        return if (h < 0) iso else fmtHourOf(h)
-    }
-
-    fun isSixHourMark(iso: String): Boolean = hour(iso) % 6 == 0 && minute(iso) == 0
-
-    /**
-     * Whole-hour steps read "7 AM"; a sub-hour step always shows minutes ("7:00 AM"), since
-     * its rows don't all land on the hour.
-     */
-    fun fmtRowStart(iso: String, stepMinutes: Int): String = fmtOffset(iso, 0, stepMinutes)
-
-    /** A window whose last open row is 6 AM runs until 7 AM. */
-    fun fmtRowEnd(iso: String, stepMinutes: Int): String = fmtOffset(iso, stepMinutes, stepMinutes)
-
-    private fun fmtOffset(iso: String, offsetMinutes: Int, stepMinutes: Int): String {
-        val h = hour(iso)
-        if (h < 0) return iso
-        val total = (h * 60 + minute(iso) + offsetMinutes) % 1440
-        val eh = total / 60
-        val em = total % 60
-        return if (stepMinutes % 60 == 0) fmtHourOf(eh) else fmtClockOf(eh, em)
-    }
-
-    fun fmtClock(time: LocalTime): String = fmtClockOf(time.hour, time.minute)
-
-    private fun fmtHourOf(h: Int): String {
-        val ampm = if (h < 12) "AM" else "PM"
-        val h12 = (h % 12).let { if (it == 0) 12 else it }
-        return "$h12 $ampm"
-    }
-
-    private fun fmtClockOf(h: Int, m: Int): String {
-        val ampm = if (h < 12) "AM" else "PM"
-        val h12 = (h % 12).let { if (it == 0) 12 else it }
-        return "$h12:${m.toString().padStart(2, '0')} $ampm"
-    }
 
     /**
      * [primary] supplies the rows; each of [rainFeeds] votes on the rain fields of the rows it

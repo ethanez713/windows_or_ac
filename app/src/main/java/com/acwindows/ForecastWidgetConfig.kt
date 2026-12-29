@@ -2,9 +2,6 @@ package com.acwindows
 
 import android.content.Context
 
-/** Which palette step the panel draws, independent of the phone's own setting. */
-enum class ForecastTheme { AUTO, LIGHT, DARK }
-
 /**
  * Settings of one placed widget. Several can be on screen at once showing different horizons
  * or places, so every key carries the widget id it belongs to.
@@ -21,18 +18,14 @@ data class ForecastWidgetConfig(
     val showDew: Boolean = true,
     val showAqi: Boolean = true,
     val showRain: Boolean = true,
-    /** The Open-Window Score as a colour strip along the bottom; opt-in, so off by default. */
-    val showScore: Boolean = false,
-    /** UV index and cloud-cover strips (the app drawer's bars); opt-in, so off by default. */
-    val showUv: Boolean = false,
+    /** The Open-Window Score as a strip under the graph. */
+    val showScore: Boolean = true,
+    /** UV index and cloud-cover strips, as on the open day. */
+    val showUv: Boolean = true,
     val showCloud: Boolean = false,
-    /**
-     * Day/night shading from local sunrise/sunset, plus a solid grey line at each midnight
-     * and a dotted grey one at each noon (unlabelled). This is what differentiates the days,
-     * in place of date ticks, so it's on by default.
-     */
+    /** Night hours sit on a darker ground. */
     val showDayNight: Boolean = true,
-    val theme: ForecastTheme = ForecastTheme.AUTO,
+    val theme: ThemeChoice = ThemeChoice.AUTO,
     /** Drop rain columns below the comfort threshold rather than drawing near-zero stubs. */
     val hideUnlikelyRain: Boolean = true,
     /** Off means the widget refreshes where it stands instead of opening the app. */
@@ -42,12 +35,6 @@ data class ForecastWidgetConfig(
     /** Card-background opacity, 0–100%; below 100 the wallpaper shows through. */
     val opacityPct: Int = DEFAULT_OPACITY,
 ) {
-    fun isDark(context: Context): Boolean = when (theme) {
-        ForecastTheme.AUTO -> Tokens.isDarkTheme(context)
-        ForecastTheme.LIGHT -> false
-        ForecastTheme.DARK -> true
-    }
-
     companion object {
         private const val PREFS = "ac_windows"
 
@@ -85,12 +72,12 @@ data class ForecastWidgetConfig(
                 showDew = bool("forecastShowDew", true),
                 showAqi = bool("forecastShowAqi", true),
                 showRain = bool("forecastShowRain", true),
-                showScore = bool("forecastShowScore", false),
-                showUv = bool("forecastShowUv", false),
+                showScore = bool("forecastShowScore", true),
+                showUv = bool("forecastShowUv", true),
                 showCloud = bool("forecastShowCloud", false),
                 showDayNight = bool("forecastDayNight", true),
                 theme = p.getString("forecastTheme_$id", null)
-                    ?.let { raw -> ForecastTheme.entries.firstOrNull { it.name == raw } } ?: ForecastTheme.AUTO,
+                    ?.let { raw -> ThemeChoice.entries.firstOrNull { it.name == raw } } ?: ThemeChoice.AUTO,
                 hideUnlikelyRain = bool("forecastHideRain", true),
                 tapOpensApp = bool("forecastTapOpens", false),
                 textScalePct = p.getString("forecastTextScale_$id", null)?.toIntOrNull()

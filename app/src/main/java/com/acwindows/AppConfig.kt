@@ -7,7 +7,7 @@ import java.time.ZoneId
 import kotlin.math.abs
 
 /**
- * What today's card plots: the full day (hourly, same as every other card), or a
+ * What today's graph plots: the full day (hourly, same as every other day), or a
  * "now → end of day" view built from the 15-minute [AppState.nearTerm] series. Persisted
  * by [AppConfig.saveDayViewMode].
  */
@@ -29,7 +29,9 @@ data class AppConfig(
     val placeName: String? = null,        // label for lat/lon (device fix or address lookup), or null
     val locationId: String = Locations.CURRENT_ID,
     val appTextScalePct: Int = 100,       // app-wide text scale, 60–200% (widget has its own)
-    val dayViewMode: DayViewMode = DayViewMode.TODAY,  // today's card: full day, or now→EOD
+    val dayViewMode: DayViewMode = DayViewMode.TODAY,  // today's graph: full day, or now→EOD
+    val theme: ThemeChoice = ThemeChoice.AUTO,  // the app's; each widget has its own
+    val clock: Clock = Clock.H24,
 ) {
     /**
      * The zone every hourly row's time is written in: the phone's, whichever location is
@@ -84,6 +86,8 @@ data class AppConfig(
                 dayViewMode = p.getString("dayViewMode", null)
                     ?.let { name -> runCatching { DayViewMode.valueOf(name) }.getOrNull() }
                     ?: DayViewMode.TODAY,
+                theme = ThemeChoice.entries.firstOrNull { it.name == p.getString("appTheme", null) } ?: ThemeChoice.AUTO,
+                clock = Clock.load(context),
             )
         }
 
@@ -153,9 +157,9 @@ data class AppConfig(
         private const val SETTINGS_VERSION = 1
 
         /**
-         * The card's own tap toggle writes this directly (no trip through the settings
+         * The open day's own button writes this directly (no trip through the settings
          * screen), so a switch made from the forecast list takes effect immediately without
-         * waiting on a settings save. [ConfigActivity]'s checkbox writes the same key.
+         * waiting on a settings save. [ConfigActivity] writes the same key.
          */
         fun saveDayViewMode(context: Context, mode: DayViewMode) {
             context.getSharedPreferences("ac_windows", Context.MODE_PRIVATE).edit()

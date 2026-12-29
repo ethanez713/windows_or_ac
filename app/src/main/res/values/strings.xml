@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">AC / Windows</string>
-    <string name="forecast_widget_label">Weather forecast</string>
-    <string name="forecast_widget_description">The hours ahead at a glance: temperature, dew point, air quality and rain in one panel.</string>
+    <string name="settings">Settings</string>
+    <string name="locations">Locations</string>
+    <string name="refresh">Refresh</string>
+    <string name="forecast_widget_label">Forecast</string>
+    <string name="forecast_widget_settings">Widget settings</string>
+    <string name="forecast_widget_loading">loading</string>
+    <string name="forecast_widget_description">Temperature, dew point, rain, air quality and when to open the windows, for the hours ahead.</string>
 </resources>

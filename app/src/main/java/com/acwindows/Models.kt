@@ -45,6 +45,8 @@ data class SourceReading(
     val humidityPct: Double? = null,
     val windMph: Double? = null,
     val aqi: Int? = null,
+    /** When the reading was taken, by the provider's own account. */
+    val readAtMs: Long? = null,
     val ok: Boolean = true,
     val error: String? = null,
 )

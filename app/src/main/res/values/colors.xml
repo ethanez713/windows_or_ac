@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launcher icon palette. Warm off-white paper behind a slate thermometer with a
-         warm-red column; the red is kin to the temperature factor's orange used in the
-         app's charts, so the icon reads as part of the same set. -->
-    <color name="ic_launcher_background">#F4F1EA</color>
-    <color name="ic_launcher_casing">#2F3A45</color>
-    <color name="ic_launcher_mercury">#E2552F</color>
+    <!-- The window behind a screen until Compose draws; the same value as Palette.bg. -->
+    <color name="window">#F1F4F6</color>
+    <!-- tools/make_play_icon.py redraws the launcher icon from these. -->
+    <color name="ic_launcher_background">#0B0F13</color>
+    <color name="ic_launcher_casing">#EEF2F5</color>
+    <color name="ic_launcher_mercury">#36D1BE</color>
 </resources>

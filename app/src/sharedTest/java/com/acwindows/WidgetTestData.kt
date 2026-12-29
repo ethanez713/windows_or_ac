@@ -28,7 +28,6 @@ internal fun sampleSnapshot(): Snapshot {
     val n = 30
     val times = ArrayList<String>(n)
     val scores = ArrayList<Double>(n)
-    val worst = ArrayList<Int>(n)
     val isDay = ArrayList<Boolean>(n)
     val precipProb = ArrayList<Double>(n)
     val precipIn = ArrayList<Double>(n)
@@ -56,12 +55,11 @@ internal fun sampleSnapshot(): Snapshot {
         cloud.add((20 + (i * 13) % 80).toDouble())
         val sc = Score.windowScore(Comfort(), tf, tf - 15, a, rain)
         scores.add(sc)
-        worst.add(if (sc >= 60) -1 else i % 4)
     }
     val firstMs = start.atZone(zone).toInstant().toEpochMilli()
     return Snapshot(
         tempF = temp[0], dewPointF = dew[0], aqi = aqi[0],
-        scores = scores, times = times, worst = worst, isDay = isDay,
+        scores = scores, times = times, isDay = isDay,
         precipProb = precipProb, precipIn = precipIn,
         tempSeries = temp, dewSeries = dew, aqiSeries = aqi, thunderSeries = thunder,
         uvSeries = uv, cloudSeries = cloud,

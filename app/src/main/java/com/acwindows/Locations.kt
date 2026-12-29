@@ -22,9 +22,9 @@ data class SavedLocation(
 ) {
     val isCurrent: Boolean get() = kind == LocationKind.CURRENT
 
-    /** What the carousel and pickers show. */
+    /** What the tabs and pickers show. */
     val label: String
-        get() = nickname ?: if (isCurrent) "Current location" else placeLabel
+        get() = nickname ?: if (isCurrent) "Here" else placeLabel
 
     /** The place itself, ignoring any nickname — the header and the list's second line. */
     val placeLabel: String get() = placeName ?: "$lat, $lon"

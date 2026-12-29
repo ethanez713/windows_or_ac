@@ -1,278 +1,249 @@
 package com.acwindows
 
-import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.text.Editable
-import android.text.TextWatcher
-import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.CheckBox
-import android.widget.CompoundButton
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.RadioButton
-import android.widget.RadioGroup
-import android.widget.SeekBar
-import android.widget.Spinner
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.delay
 
 /**
- * Per-widget-instance settings for the forecast widget: horizon,
- * which series to draw, theme and text size, over a live preview. The preview renders through
- * [ForecastPanel] at the real 4x2 size, so it is the widget rather than a picture of one —
- * which is what makes each toggle a decision you can make by looking instead of by reading.
+ * One widget's settings under a live preview, drawn by [ForecastPanel] itself.
  *
- * This is also the widget's `android:configure` activity, so it runs once as part of adding
- * the widget: [RESULT_OK] is set up front and Save commits and finishes, but leaving by Back
- * commits too, so no route out of here loses the widget.
+ * Also the widget's `android:configure` activity, so it runs once as part of adding one:
+ * RESULT_OK is set up front and Save commits and finishes, but leaving by Back commits too,
+ * so no route out of here loses the widget.
  */
-class ForecastWidgetSettingsActivity : Activity() {
+class ForecastWidgetSettingsActivity : ComponentActivity() {
 
+    /** Outlives a rotation. */
+    internal class Staged : ViewModel() {
+        var saved by mutableStateOf<ForecastWidgetConfig?>(null)
+        var draft by mutableStateOf<ForecastWidgetConfig?>(null)
+    }
+
+    private val staged: Staged by viewModels()
     private var widgetId = AppWidgetManager.INVALID_APPWIDGET_ID
-    private var saved: ForecastWidgetConfig = ForecastWidgetConfig()
-    private val locations by lazy { Locations.load(this) }
-
-    private val poll = Handler(Looper.getMainLooper())
-    private var pollsLeft = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        widgetId = intent?.extras?.getInt(
-            AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID,
-        ) ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        widgetId = intent?.extras?.getInt(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            ?: AppWidgetManager.INVALID_APPWIDGET_ID
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
             finish()
             return
         }
-        // Has to be set before the activity can finish — leaving by Back adds the widget
-        // with whatever is on screen.
-        setResult(RESULT_OK, resultIntent())
-
-        setContentView(R.layout.activity_forecast_widget_settings)
-        // A deleted location reads as Current, so the picker opens on what the widget shows.
-        saved = ForecastWidgetConfig.load(this, widgetId)
-            .copy(locationId = ForecastWidgetProvider.locationOf(this, widgetId).id)
-        locationSpinner().adapter = ArrayAdapter(
-            this, android.R.layout.simple_spinner_item, locations.map { it.label },
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-        apply(saved)
-
-        val discard = findViewById<Button>(R.id.discard)
-        val changed = {
-            discard.visibility = if (current() == saved) View.GONE else View.VISIBLE
-            renderPreview()
+        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
+        if (staged.saved == null) {
+            // A removed place reads as the phone's own, so the menu opens on what the widget shows.
+            val now = ForecastWidgetConfig.load(this, widgetId).copy(locationId = ForecastWidgetProvider.locationOf(this, widgetId).id)
+            staged.saved = now
+            staged.draft = now
         }
-        val onToggle = CompoundButton.OnCheckedChangeListener { _, _ -> changed() }
-        allToggles().forEach { it.setOnCheckedChangeListener(onToggle) }
-
-        val textScale = findViewById<SeekBar>(R.id.text_scale)
-        val textScaleValue = findViewById<TextView>(R.id.text_scale_value)
-        textScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                textScaleValue.text = "${ForecastWidgetConfig.clampTextScale(progress)}%"
-                changed()
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-            override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-        })
-
-        val opacityValue = findViewById<TextView>(R.id.opacity_value)
-        findViewById<SeekBar>(R.id.opacity).setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                opacityValue.text = "$progress%"
-                changed()
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) = Unit
-            override fun onStopTrackingTouch(sb: SeekBar?) = Unit
-        })
-
-        locationSpinner().onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                changed()
-                ensureSnapshot()
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        // The add flow allocates the id before placing the widget, so the provider doesn't
+        // list it yet, which is what tells the two entry points apart.
+        val adding = widgetId !in ForecastWidgetProvider.widgetIds(this)
+        setThemedContent {
+            val draft = staged.draft ?: return@setThemedContent
+            WidgetSettingsScreen(
+                draft, Locations.load(this), adding, changed = draft != staged.saved, snapshot = rememberSnapshot(draft.locationId),
+                onChange = { staged.draft = it }, onDiscard = { staged.draft = staged.saved }, onDone = ::finish,
+            )
         }
-
-        hoursField().addTextChangedListener(object : TextWatcher {
-            override fun afterTextChanged(s: Editable?) = changed()
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-        })
-        discard.setOnClickListener {
-            apply(saved)
-            discard.visibility = View.GONE
-            renderPreview()
-        }
-        findViewById<Button>(R.id.save).apply {
-            // The add flow allocates the id but has not placed the widget yet, so the
-            // provider doesn't list it — which is what tells the two entry points apart.
-            val placing = widgetId !in ForecastWidgetProvider.widgetIds(this@ForecastWidgetSettingsActivity).toList()
-            text = if (placing) "Add widget" else "Save"
-            setOnClickListener { commit(); finish() }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        renderPreview()
-        ensureSnapshot()
-    }
-
-    /**
-     * Nothing has been fetched for the picked location yet (fresh install, a place no widget
-     * shows, or the widget is being added before the app has run): fetch it and watch for it,
-     * so the preview fills in instead of sitting empty for the whole visit.
-     */
-    private fun ensureSnapshot() {
-        val locationId = current().locationId
-        if (WidgetCache.load(this, locationId) != null) return
-        ForecastWidgetProvider.enqueueRefresh(this, locationId)
-        poll.removeCallbacksAndMessages(null)
-        pollsLeft = PREVIEW_POLLS
-        poll.postDelayed(::pollForSnapshot, PREVIEW_POLL_MS)
     }
 
     override fun onPause() {
         super.onPause()
-        poll.removeCallbacksAndMessages(null)
         if (isFinishing) commit()
     }
 
-    private fun pollForSnapshot() {
-        if (WidgetCache.load(this, current().locationId) != null) {
-            renderPreview()
-            return
-        }
-        if (--pollsLeft > 0) poll.postDelayed(::pollForSnapshot, PREVIEW_POLL_MS)
-    }
-
     private fun commit() {
-        val cfg = current()
-        if (cfg != saved) {
-            ForecastWidgetConfig.save(this, widgetId, cfg)
-            if (cfg.hours > saved.hours) ForecastWidgetProvider.enqueueRefresh(this)
-            saved = cfg
+        val draft = staged.draft ?: return
+        val before = staged.saved ?: return
+        if (draft != before) {
+            ForecastWidgetConfig.save(this, widgetId, draft)
+            if (draft.hours > before.hours) ForecastWidgetProvider.enqueueRefresh(this)
+            staged.saved = draft
         }
         ForecastWidgetProvider.renderAll(this, refreshing = false)
     }
+}
 
-    private fun allToggles(): List<CompoundButton> = listOf(
-        R.id.theme_auto, R.id.theme_light, R.id.theme_dark,
-    ).map { findViewById<RadioButton>(it) } +
-        SERIES_IDS.map { findViewById<CheckBox>(it) } +
-        listOf(
-            findViewById<CheckBox>(R.id.show_daynight),
-            findViewById<CheckBox>(R.id.hide_rain),
-            findViewById<CheckBox>(R.id.tap_opens),
-        )
-
-    private fun apply(cfg: ForecastWidgetConfig) {
-        locationSpinner().setSelection(locations.indexOfFirst { it.id == cfg.locationId }.coerceAtLeast(0))
-        hoursField().setText(cfg.hours.toString())
-        checkBox(R.id.show_temp).isChecked = cfg.showTemp
-        checkBox(R.id.show_dew).isChecked = cfg.showDew
-        checkBox(R.id.show_aqi).isChecked = cfg.showAqi
-        checkBox(R.id.show_rain).isChecked = cfg.showRain
-        checkBox(R.id.show_score).isChecked = cfg.showScore
-        checkBox(R.id.show_uv).isChecked = cfg.showUv
-        checkBox(R.id.show_cloud).isChecked = cfg.showCloud
-        checkBox(R.id.show_daynight).isChecked = cfg.showDayNight
-        check(
-            when (cfg.theme) {
-                ForecastTheme.LIGHT -> R.id.theme_light
-                ForecastTheme.DARK -> R.id.theme_dark
-                ForecastTheme.AUTO -> R.id.theme_auto
-            },
-        )
-        checkBox(R.id.hide_rain).isChecked = cfg.hideUnlikelyRain
-        checkBox(R.id.tap_opens).isChecked = cfg.tapOpensApp
-        val textScale = findViewById<SeekBar>(R.id.text_scale)
-        textScale.progress = ForecastWidgetConfig.clampTextScale(cfg.textScalePct)
-        findViewById<TextView>(R.id.text_scale_value).text = "${textScale.progress}%"
-        val opacity = findViewById<SeekBar>(R.id.opacity)
-        opacity.progress = ForecastWidgetConfig.clampOpacity(cfg.opacityPct)
-        findViewById<TextView>(R.id.opacity_value).text = "${opacity.progress}%"
-    }
-
-    private fun check(id: Int) {
-        findViewById<RadioButton>(id).isChecked = true
-    }
-
-    private fun checkBox(id: Int): CheckBox = findViewById(id)
-
-    private fun hoursField(): EditText = findViewById(R.id.hours)
-    private fun locationSpinner(): Spinner = findViewById(R.id.location)
-
-    /** A half-typed or out-of-range field keeps the saved value rather than snapping to it. */
-    private fun current() = ForecastWidgetConfig(
-        locationId = locations.getOrNull(locationSpinner().selectedItemPosition)?.id ?: saved.locationId,
-        hours = ForecastWidgetConfig.clampHours(hoursField().text.toString().toIntOrNull() ?: saved.hours),
-        showTemp = checkBox(R.id.show_temp).isChecked,
-        showDew = checkBox(R.id.show_dew).isChecked,
-        showAqi = checkBox(R.id.show_aqi).isChecked,
-        showRain = checkBox(R.id.show_rain).isChecked,
-        showScore = checkBox(R.id.show_score).isChecked,
-        showUv = checkBox(R.id.show_uv).isChecked,
-        showCloud = checkBox(R.id.show_cloud).isChecked,
-        showDayNight = checkBox(R.id.show_daynight).isChecked,
-        theme = when (findViewById<RadioGroup>(R.id.theme_group).checkedRadioButtonId) {
-            R.id.theme_light -> ForecastTheme.LIGHT
-            R.id.theme_dark -> ForecastTheme.DARK
-            else -> ForecastTheme.AUTO
-        },
-        hideUnlikelyRain = checkBox(R.id.hide_rain).isChecked,
-        tapOpensApp = checkBox(R.id.tap_opens).isChecked,
-        textScalePct = ForecastWidgetConfig.clampTextScale(findViewById<SeekBar>(R.id.text_scale).progress),
-        opacityPct = ForecastWidgetConfig.clampOpacity(findViewById<SeekBar>(R.id.opacity).progress),
-    )
-
-    /** The real renderer at the real frame size, so the preview IS the widget. */
-    private fun renderPreview() {
-        val view = findViewById<ImageView>(R.id.preview)
-        val empty = findViewById<TextView>(R.id.preview_empty)
-        val cfg = current()
-        val loc = Locations.byId(this, cfg.locationId)
-        val snap = WidgetCache.load(this, loc.id)
-        if (snap == null || snap.scores.isEmpty()) {
-            view.setImageBitmap(null)
-            empty.visibility = View.VISIBLE
-            empty.text = if (snap == null) {
-                "Fetching the forecast — the preview appears when it lands."
-            } else {
-                "No hourly forecast in the last fetch; the preview appears once one arrives."
-            }
-            return
+/**
+ * The cached forecast for a place, fetching it when there is none: a fresh install, a place no
+ * widget shows, or a widget added before the app has ever run.
+ */
+@Composable
+private fun rememberSnapshot(locationId: String): Snapshot? {
+    val context = LocalContext.current
+    return produceState(WidgetCache.load(context, locationId), locationId) {
+        value = WidgetCache.load(context, locationId)
+        if (value != null) return@produceState
+        ForecastWidgetProvider.enqueueRefresh(context, locationId)
+        repeat(PREVIEW_POLLS) {
+            delay(PREVIEW_POLL_MS)
+            value = WidgetCache.load(context, locationId)
+            if (value != null) return@produceState
         }
-        empty.visibility = View.GONE
-        val density = resources.displayMetrics.density
-        view.setImageBitmap(
-            ForecastPanel.render(
-                this, snap, AppConfig.load(this, loc), cfg, TempUnit.load(this),
-                widthPx = (372 * density).toInt(),
-                heightPx = (166 * density).toInt(),
-                density = density,
-                dark = cfg.isDark(this),
-                textScale = cfg.textScalePct / 100f,
-            ),
-        )
+    }.value
+}
+
+private const val PREVIEW_POLL_MS = 1500L
+private const val PREVIEW_POLLS = 20
+
+@Composable
+internal fun WidgetSettingsScreen(
+    cfg: ForecastWidgetConfig, places: List<SavedLocation>, adding: Boolean, changed: Boolean, snapshot: Snapshot?,
+    onChange: (ForecastWidgetConfig) -> Unit, onDiscard: () -> Unit, onDone: () -> Unit,
+) {
+    val p = Skin.palette
+    val place = places.firstOrNull { it.id == cfg.locationId } ?: places.first { it.isCurrent }
+    Column(Modifier.fillMaxSize().background(Color(p.bg)).statusBarsPadding()) {
+        ScreenHeader("Widget, ${place.label}", onDone) {
+            PrimaryButton(if (adding) "Add widget" else "Save", Modifier.padding(end = 10.dp), 34.dp, onClick = onDone)
+        }
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 10.dp, end = 10.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Preview(cfg, place, snapshot)
+            Card {
+                PlaceMenu(place, places) { onChange(cfg.copy(locationId = it.id)) }
+                SettingRow("Hours ahead") {
+                    ValueSlider(cfg.hours, ForecastWidgetConfig.MIN_HOURS..ForecastWidgetConfig.MAX_HOURS, "Hours ahead", "${cfg.hours} h") {
+                        onChange(cfg.copy(hours = it))
+                    }
+                }
+                SettingRow("Theme") { Segments(ThemeChoice.entries, cfg.theme, "Theme", { it.label }) { onChange(cfg.copy(theme = it)) } }
+                SettingRow("Text size") {
+                    ValueSlider(
+                        cfg.textScalePct, ForecastWidgetConfig.MIN_TEXT_SCALE..ForecastWidgetConfig.MAX_TEXT_SCALE, "Text size",
+                        "${cfg.textScalePct}%", step = 5,
+                    ) { onChange(cfg.copy(textScalePct = it)) }
+                }
+                SettingRow("Opacity") {
+                    ValueSlider(cfg.opacityPct, 0..100, "Opacity", "${cfg.opacityPct}%", step = 5) { onChange(cfg.copy(opacityPct = it)) }
+                }
+            }
+            Card {
+                SeriesToggles(cfg, onChange)
+                ToggleRow("Hide rain below ${plain(AppConfig.load(LocalContext.current).comfort.rainProbIdeal)}%", cfg.hideUnlikelyRain) {
+                    onChange(cfg.copy(hideUnlikelyRain = it))
+                }
+                SettingRow("Tap") {
+                    Segments(listOf(true, false), cfg.tapOpensApp, "Tap", { if (it) "Open app" else "Refresh" }) { onChange(cfg.copy(tapOpensApp = it)) }
+                }
+            }
+            if (changed) TextAction("Discard changes", Modifier.fillMaxWidth(), onClick = onDiscard)
+        }
     }
+}
 
-    private fun resultIntent() =
-        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
+@Composable
+private fun Preview(cfg: ForecastWidgetConfig, place: SavedLocation, snapshot: Snapshot?) {
+    val context = LocalContext.current
+    val dark = cfg.theme.isDark(context)
+    val palette = Tokens.of(dark)
+    Box(Modifier.fillMaxWidth().clip(CardShape).background(Color(Skin.palette.wallpaper)).padding(12.dp)) {
+        val card = Modifier.fillMaxWidth().height(166.dp).clip(RoundedCornerShape(ForecastPanel.CORNER_DP.dp))
+            .background(Color(palette.panel).copy(alpha = cfg.opacityPct / 100f))
+        if (snapshot == null || snapshot.scores.isEmpty()) {
+            Box(card, contentAlignment = Alignment.Center) {
+                Data(if (snapshot == null) "fetching the forecast" else "no hourly forecast yet", color = Color(palette.muted))
+            }
+        } else {
+            BoxWithConstraints(card) {
+                val width = constraints.maxWidth
+                val height = constraints.maxHeight
+                val drawn: Bitmap = remember(cfg, place, snapshot, dark, width, height) {
+                    ForecastPanel.render(
+                        context, snapshot, AppConfig.load(context, place), place.label, cfg, TempUnit.load(context), Clock.load(context),
+                        width, height, context.resources.displayMetrics.density, dark,
+                    )
+                }
+                Image(drawn.asImageBitmap(), "Preview of the widget", Modifier.fillMaxSize())
+            }
+        }
+    }
+}
 
-    private companion object {
-        const val PREVIEW_POLL_MS = 1500L
-        const val PREVIEW_POLLS = 20
-        val SERIES_IDS = listOf(
-            R.id.show_temp, R.id.show_dew, R.id.show_aqi, R.id.show_rain,
-            R.id.show_score, R.id.show_uv, R.id.show_cloud,
-        )
+@Composable
+private fun PlaceMenu(place: SavedLocation, places: List<SavedLocation>, onPick: (SavedLocation) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val p = Skin.palette
+    Box {
+        SettingRow("Place", Modifier.clickable(role = Role.DropdownList) { open = true }, rule = false) {
+            Body(place.label, Modifier.widthIn(max = 220.dp), weight = FontWeight.SemiBold, maxLines = 1)
+            Glyph(R.drawable.ic_expand, null, 15.dp, Color(p.faint))
+        }
+        DropdownMenu(open, { open = false }, Modifier.background(Color(p.alt))) {
+            places.forEach { option ->
+                DropdownMenuItem(
+                    text = { Body(option.label, weight = if (option.id == place.id) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1) },
+                    trailingIcon = if (option.id == place.id) ({ Glyph(R.drawable.ic_check, "Selected", 15.dp, Color(p.accent)) }) else null,
+                    onClick = { open = false; onPick(option) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeriesToggles(cfg: ForecastWidgetConfig, onChange: (ForecastWidgetConfig) -> Unit) {
+    class Series(val name: String, val on: Boolean, val hue: Int, val set: (Boolean) -> ForecastWidgetConfig)
+    val p = Skin.palette
+    val all = listOf(
+        Series("Temperature", cfg.showTemp, p.hot) { cfg.copy(showTemp = it) },
+        Series("Dew point", cfg.showDew, p.dew) { cfg.copy(showDew = it) },
+        Series("Rain", cfg.showRain, p.rain) { cfg.copy(showRain = it) },
+        Series("Air quality", cfg.showAqi, p.aqi) { cfg.copy(showAqi = it) },
+        Series("Score", cfg.showScore, p.accent) { cfg.copy(showScore = it) },
+        Series("UV", cfg.showUv, p.uv) { cfg.copy(showUv = it) },
+        Series("Cloud cover", cfg.showCloud, p.cloud) { cfg.copy(showCloud = it) },
+        Series("Night shading", cfg.showDayNight, p.faint) { cfg.copy(showDayNight = it) },
+    )
+    all.chunked(2).forEachIndexed { row, pair ->
+        Row {
+            pair.forEach { s ->
+                ToggleRow(s.name, s.on, Modifier.weight(1f), Color(s.hue), rule = row > 0) { onChange(s.set(it)) }
+            }
+        }
     }
 }

@@ -236,34 +236,33 @@ class ForecastWidgetProvider : AppWidgetProvider() {
         ): RemoteViews {
             val (wDp, hDp) = size
             val widget = ForecastWidgetConfig.load(context, id)
-            val dark = widget.isDark(context)
-            val chrome = Tokens.chrome(dark)
+            val dark = widget.theme.isDark(context)
+            val palette = Tokens.of(dark)
             val loc = Locations.byId(context, widget.locationId)
             val cfg = AppConfig.load(context, loc)
             val snap = WidgetCache.load(context, loc.id)
             val density = context.resources.displayMetrics.density
 
             return RemoteViews(context.packageName, R.layout.widget_forecast).apply {
-                setImageViewBitmap(R.id.forecast_card, cardBitmap(chrome.card, widget.opacityPct, wDp, hDp, density))
+                setImageViewBitmap(R.id.forecast_card, cardBitmap(palette.panel, widget.opacityPct, wDp, hDp, density))
                 // ALWAYS set the panel, even with nothing to draw: the launcher reapplies a
                 // RemoteViews onto the views already on screen rather than re-inflating, so
                 // a panel we don't set keeps the previous one under freshly updated text.
                 val panel = snap?.takeIf { it.scores.isNotEmpty() }?.let {
                     ForecastPanel.render(
-                        context, it, cfg, widget, TempUnit.load(context),
-                        widthPx = ((wDp - 20) * density).toInt().coerceIn(160, 1400),
-                        heightPx = ((hDp - 20) * density).toInt().coerceIn(90, 900),
+                        context, it, cfg, loc.label, widget, TempUnit.load(context), Clock.load(context),
+                        widthPx = (wDp * density).toInt().coerceIn(160, 1400),
+                        heightPx = (hDp * density).toInt().coerceIn(90, 900),
                         density = density, dark = dark,
-                        textScale = widget.textScalePct / 100f,
                     )
                 }
                 setImageViewBitmap(R.id.forecast_panel, panel)
                 setViewVisibility(R.id.forecast_empty, if (panel == null) View.VISIBLE else View.GONE)
                 setTextViewText(
                     R.id.forecast_empty,
-                    if (refreshing || snap == null) "Loading…" else "No forecast yet",
+                    if (refreshing || snap == null) "loading ${loc.label}" else "no forecast for ${loc.label}",
                 )
-                setTextColor(R.id.forecast_empty, chrome.muted)
+                setTextColor(R.id.forecast_empty, palette.muted)
                 setOnClickPendingIntent(
                     R.id.forecast_root,
                     if (widget.tapOpensApp) appIntent(context) else refreshIntent(context),
@@ -282,7 +281,7 @@ class ForecastWidgetProvider : AppWidgetProvider() {
             val h = (hDp * density).toInt().coerceIn(60, 900)
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val a = (opacityPct.coerceIn(0, 100) / 100.0 * 255).toInt()
-            val r = 24f * density
+            val r = ForecastPanel.CORNER_DP * density
             Canvas(bmp).drawRoundRect(
                 0f, 0f, w.toFloat(), h.toFloat(), r, r,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = (color and 0x00FFFFFF) or (a shl 24) },

@@ -22,11 +22,11 @@ class NowMarkerTest {
     @Test fun anotherDayHasNoNow() {
         assertEquals(-1, nowIndexOf(rows(60, 24, from = "2026-08-01T00:00"), at))
         assertEquals(-1, nowIndexOf(rows(60, 24, from = "2026-08-03T00:00"), at))
-        assertNull(nowFractionOf(rows(60, 24, from = "2026-08-03T00:00"), 60, at))
+        assertNull(nowPositionOf(rows(60, 24, from = "2026-08-03T00:00"), 60, at))
     }
 
     @Test fun theMarkerMovesWithinItsRowAtEitherResolution() {
-        assertEquals((14 + 50 / 60f) / 23, nowFractionOf(rows(60, 24), 60, at)!!, 1e-4f)
-        assertEquals((3 + 5 / 15f) / 39, nowFractionOf(rows(15, 40, from = "2026-08-02T14:00"), 15, at)!!, 1e-4f)
+        assertEquals(14 + 50 / 60f, nowPositionOf(rows(60, 24), 60, at)!!, 1e-4f)
+        assertEquals(3 + 5 / 15f, nowPositionOf(rows(15, 40, from = "2026-08-02T14:00"), 15, at)!!, 1e-4f)
     }
 }

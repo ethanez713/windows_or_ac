@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the widget picker shows: a drawing of the widget on made-up weather, because the
+     real layout is empty until a widget has fetched something. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:scaleType="fitCenter"
+    android:src="@drawable/widget_preview"
+    android:contentDescription="@string/forecast_widget_label" />

@@ -4,86 +4,42 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/**
- * The design system's own rule, asserted rather than eyeballed: every mark has to clear
- * 3:1 against the card it is drawn on, in both themes. This is
- * what stops a future palette edit from quietly reintroducing an unreadable series.
- */
+/** The palette's own floors, so an edit to a colour can't quietly bring back something unreadable. */
 class TokensTest {
+    private val themes = listOf(Tokens.of(dark = true), Tokens.of(dark = false))
 
-    private fun marks(d: Tokens.Data) = mapOf(
-        "temp" to d.temp, "dew" to d.dew, "aqi" to d.aqi, "rain" to d.rain,
-        "score" to d.score, "now" to d.now, "storm" to d.storm, "blockedBase" to d.blockedBase,
-        "sun" to d.sun, "cloud" to d.cloud,
-    )
-
-    private fun assertClearsFloor(theme: String, dark: Boolean) {
-        val card = Tokens.chrome(dark).card
-        marks(Tokens.data(dark)).forEach { (name, color) ->
-            val ratio = Tokens.contrastRatio(color, card)
-            assertTrue(
-                "$theme $name is $ratio:1 on the card, below the ${Tokens.MIN_MARK_CONTRAST}:1 floor",
-                ratio >= Tokens.MIN_MARK_CONTRAST,
-            )
-        }
+    private fun assertRatio(name: String, p: Palette, color: Int, ground: Int, floor: Double) {
+        val ratio = Tokens.contrastRatio(color, ground)
+        assertTrue("${if (p.dark) "dark" else "light"} $name is $ratio:1, below $floor:1", ratio >= floor)
     }
 
-    @Test fun everyDataColourClearsTheFloorOnItsOwnCard() {
-        assertClearsFloor("light", dark = false)
-        assertClearsFloor("dark", dark = true)
-    }
-
-    @Test fun theAqiRampClearsTheFloorAcrossItsRange() {
-        // The published EPA green and yellow measure ~1:1 on off-white, which is the whole
-        // reason the light ramp restates them — so the light steps are the ones to check.
-        for (dark in listOf(false, true)) {
-            val card = Tokens.chrome(dark).card
-            for (aqi in listOf(0, 25, 50, 75, 100, 150, 200, 300, 400)) {
-                val ratio = Tokens.contrastRatio(AqiRamp.colorAt(aqi.toDouble(), dark), card)
-                assertTrue(
-                    "${if (dark) "dark" else "light"} at AQI $aqi is $ratio:1",
-                    ratio >= Tokens.MIN_MARK_CONTRAST,
-                )
-            }
-        }
-    }
-
-    @Test fun blockedBarStaysNearerTheNeutralThanTheFactorHue() {
-        val d = Tokens.data(dark = true)
-        val bar = Tokens.blockedBar(d, d.rain)
-        // 0.38 of the way over: closer to the neutral base than to the factor's own hue,
-        // so a blocked bar can never be mistaken for an open one.
-        assertTrue(
-            Tokens.contrastRatio(bar, d.blockedBase) < Tokens.contrastRatio(bar, d.score),
+    @Test fun everyTextColourReadsOnEveryGroundItIsWrittenOn() = themes.forEach { p ->
+        val inks = mapOf(
+            "ink" to p.ink, "muted" to p.muted, "accentInk" to p.accentInk, "hotInk" to p.hotInk, "coldInk" to p.coldInk, "dewInk" to p.dewInk,
+            "rainInk" to p.rainInk, "aqiInk" to p.aqiInk, "uvInk" to p.uvInk, "red" to p.red, "storm" to p.storm,
         )
+        val grounds = mapOf("bg" to p.bg, "panel" to p.panel, "day" to p.day, "night" to p.night)
+        inks.forEach { (ink, color) -> grounds.forEach { (on, ground) -> assertRatio("$ink on $on", p, color, ground, Tokens.MIN_TEXT_CONTRAST) } }
+        listOf("ink" to p.ink, "muted" to p.muted, "accentInk" to p.accentInk).forEach { (n, c) -> assertRatio("$n on alt", p, c, p.alt, Tokens.MIN_TEXT_CONTRAST) }
+        assertRatio("onAccent", p, p.onAccent, p.accent, Tokens.MIN_TEXT_CONTRAST)
+        assertRatio("accentInk on accentBg", p, p.accentInk, p.accentBg, Tokens.MIN_TEXT_CONTRAST)
     }
 
-    @Test fun dewAndRainBlockedBarsStayApart() {
-        for (dark in listOf(false, true)) {
-            val d = Tokens.data(dark)
-            val ratio = Tokens.contrastRatio(
-                Tokens.blockedBar(d, Tokens.barHue(d, Factor.DEW)),
-                Tokens.blockedBar(d, Tokens.barHue(d, Factor.RAIN)),
-            )
-            assertTrue("${if (dark) "dark" else "light"} dew vs rain bars are $ratio:1", ratio >= 2.0)
-        }
+    @Test fun everyMarkClearsTheFloorOnThePanel() = themes.forEach { p ->
+        mapOf(
+            "accent" to p.accent, "hot" to p.hot, "cold" to p.cold, "dew" to p.dew, "rain" to p.rain, "aqi" to p.aqi, "uv" to p.uv, "red" to p.red,
+            "storm" to p.storm, "faint" to p.faint, "hot line" to HotRedArgb,
+        ).forEach { (name, color) -> assertRatio(name, p, color, p.panel, Tokens.MIN_MARK_CONTRAST) }
     }
 
-    @Test fun theRampIsAnchoredOnTheEpaBreakpoints() {
-        // Interpolation must not drift the anchors themselves.
-        assertEquals(
-            AqiRamp.colorAt(0.0, dark = true),
-            AqiRamp.colorAt(-20.0, dark = true),
-        )
+    @Test fun textOnAnyStripCellReads() = themes.forEach { p ->
+        val fills = listOf(0, 60, 120, 180, 240).map(p::aqiBand) + listOf(0.0, 2.0, 5.0, 7.0, 9.0, 12.0).map(p::uvBand) +
+            (0..100 step 5).map { p.cloudBand(it.toDouble()) }
+        fills.forEach { assertRatio("strip text", p, p.inkOn(it), it, Tokens.MIN_TEXT_CONTRAST) }
     }
 
-    @Test fun sweepHoldsTheLastReadingAcrossAGap() {
-        // A missing hour must not drop the strip to clean-air green, which would show air
-        // quality that was never measured.
-        val (colors, positions) = AqiRamp.sweep(listOf(140, null, null), dark = true)
-        assertEquals(AqiRamp.colorAt(140.0, dark = true), colors[0])
-        assertEquals(colors[0], colors[2])
-        assertEquals(0f, positions.first(), 1e-6f)
-        assertEquals(1f, positions.last(), 1e-6f)
+    @Test fun aHeavierRainIsNeverNarrower() {
+        val widths = listOf(0.0, 0.04, 0.05, 0.1, 0.3, 1.0).map(Tokens::rainWidth)
+        assertEquals(widths.sorted(), widths)
     }
 }

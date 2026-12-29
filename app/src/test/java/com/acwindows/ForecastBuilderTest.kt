@@ -75,11 +75,4 @@ class ForecastBuilderTest {
         assertEquals(60.0, chance()!!, 0.0)
         assertEquals(35.0, chance(10.0, 35.0)!!, 0.0)
     }
-
-    @Test fun fmtHourFormats() {
-        assertEquals("9 PM", ForecastBuilder.fmtHour("2026-06-15T21:00"))
-        assertEquals("12 AM", ForecastBuilder.fmtHour("2026-06-15T00:00"))
-        assertEquals("8 AM", ForecastBuilder.fmtHour("2026-06-15T08:00"))
-        assertEquals("12 PM", ForecastBuilder.fmtHour("2026-06-15T12:00"))
-    }
 }

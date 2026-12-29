@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Launcher icon foreground: a stylized thermometer, drawn flat (no outlines) as a slate
-  casing with a warm-red column sitting on top of it — the same construction the Material
-  Symbols "thermostat" glyph uses, redrawn here on the 108dp adaptive-icon canvas so the
-  geometry can be kept inside the safe zone rather than scaled into it.
+  Launcher icon foreground: a stylized thermometer, drawn flat (no outlines) as a light
+  casing with an accent-coloured column sitting on top of it, on the 108dp adaptive-icon
+  canvas so the geometry can be kept inside the safe zone rather than scaled into it.
 
   Adaptive-icon geometry: the canvas is 108x108dp, launchers mask the central 72dp and only
   the central 66dp CIRCLE (radius 33 about 54,54) is guaranteed visible. Every point of this
@@ -30,7 +29,7 @@
         android:fillColor="@color/ic_launcher_casing"
         android:pathData="M44,70 A14,14 0 1 0 72,70 A14,14 0 1 0 44,70 Z" />
 
-    <!-- Mercury, inset 4 units inside the casing so the slate reads as the glass tube. -->
+    <!-- Mercury, inset 4 units inside the casing so the casing reads as the glass tube. -->
     <path
         android:fillColor="@color/ic_launcher_mercury"
         android:pathData="M54,44 A4,4 0 0 1 62,44 L62,74 L54,74 Z" />

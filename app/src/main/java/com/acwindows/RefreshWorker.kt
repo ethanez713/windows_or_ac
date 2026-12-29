@@ -138,7 +138,6 @@ class RefreshWorker(appContext: Context, params: WorkerParameters) :
         private fun seriesOf(fc: Forecast, zone: ZoneId) = Snapshot(
             scores = fc.points.map { it.score },
             times = fc.points.map { it.time },
-            worst = fc.points.map { it.breakdown?.limiting()?.ordinal ?: -1 },
             isDay = fc.points.map { it.isDay ?: true },
             precipProb = fc.points.map { it.precipProb ?: 0.0 },
             precipIn = fc.points.map { it.precipIn ?: 0.0 },

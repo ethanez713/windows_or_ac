@@ -1,122 +1,131 @@
 package com.acwindows
 
+import android.app.Activity
+import android.content.Context
+import android.os.Build
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Density
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
-/**
- * The app's Compose face of [Tokens]. The token values live there because the widget
- * canvases need them as plain ARGB ints; this file only wraps them and decides which of
- * the two sets is in force.
- */
-class DataColors(t: Tokens.Data) {
-    val temp = Color(t.temp)
-    val dew = Color(t.dew)
-    val aqi = Color(t.aqi)
-    val rain = Color(t.rain)
-    val score = Color(t.score)
-    val now = Color(t.now)
-    val storm = Color(t.storm)
-    val blockedBase = Color(t.blockedBase)
-    val sun = Color(t.sun)
-    val cloud = Color(t.cloud)
-    val raw = t
+/** Whether a surface is drawn light, dark, or as the phone is set. */
+enum class ThemeChoice(val label: String) {
+    AUTO("Auto"), LIGHT("Light"), DARK("Dark");
+
+    fun isDark(context: Context): Boolean = when (this) {
+        AUTO -> Tokens.isDarkTheme(context)
+        LIGHT -> false
+        DARK -> true
+    }
 }
 
-class ChromeColors(t: Tokens.Chrome, val dark: Boolean) {
-    val card = Color(t.card)
-    val ground = Color(t.ground)
-    val sunken = Color(t.sunken)
-    val heading = Color(t.heading)
-    val body = Color(t.body)
-    val muted = Color(t.muted)
-    val faint = Color(t.faint)
-    val hairline = Color(t.hairline)
-    val marker = Color(t.marker)
-    val bandTint = Color(t.bandTint)
-    val bandOnNight = t.bandOnNight
-    val accent = Color(t.accent)
-    val onAccent = Color(t.onAccent)
-    val control = Color(t.control)
-    val controlBorder = Color(t.controlBorder)
-    val controlText = Color(t.controlText)
-    val raw = t
-}
+private val LocalPalette = staticCompositionLocalOf { Tokens.of(dark = true) }
 
-private val LocalData = staticCompositionLocalOf { DataColors(Tokens.data(dark = true)) }
-private val LocalChrome = staticCompositionLocalOf { ChromeColors(Tokens.chrome(dark = true), dark = true) }
-
-/** `Skin.data.dew`, `Skin.chrome.card` — the two token sets, resolved for the active theme. */
+/** `Skin.palette`: the colour set in force. Wrap a value with `Color(...)` at the call site. */
 object Skin {
-    val data: DataColors
-        @Composable @ReadOnlyComposable get() = LocalData.current
-    val chrome: ChromeColors
-        @Composable @ReadOnlyComposable get() = LocalChrome.current
+    val palette: Palette
+        @Composable @ReadOnlyComposable get() = LocalPalette.current
 }
 
-private fun schemeOf(c: Tokens.Chrome, d: Tokens.Data, dark: Boolean) =
-    (if (dark) darkColorScheme() else lightColorScheme()).copy(
-        primary = Color(d.score),
-        onPrimary = Color(c.card),
-        background = Color(c.ground),
-        onBackground = Color(c.heading),
-        surface = Color(c.card),
-        onSurface = Color(c.heading),
-        surfaceVariant = Color(c.sunken),
-        onSurfaceVariant = Color(c.muted),
-        outlineVariant = Color(c.hairline),
-        error = Color(d.storm),
-    )
+private fun schemeOf(p: Palette) = (if (p.dark) darkColorScheme() else lightColorScheme()).copy(
+    primary = Color(p.accent),
+    onPrimary = Color(p.onAccent),
+    background = Color(p.bg),
+    onBackground = Color(p.ink),
+    surface = Color(p.panel),
+    onSurface = Color(p.ink),
+    surfaceVariant = Color(p.alt),
+    onSurfaceVariant = Color(p.muted),
+    outlineVariant = Color(p.line),
+    error = Color(p.red),
+)
+
+/** Line heights as written: the platform's extra leading would make every row a few dp taller. */
+private val baseText = TextStyle(
+    fontFamily = Ui,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+)
 
 /**
- * [textScale] is the app text-size setting (60%–200%, default 1f) folded into the ambient
- * font scale rather than threaded through every `fontSize` call site — it rides on top of
- * the system's own accessibility font scale (multiplied, not replaced) and only touches
- * `sp`, so `dp` layout is unaffected. That does mean fixed-`Dp` chart heights and
- * [SkeletonForecast]'s hand-measured scaffold don't grow with it.
+ * [textScale] is the app's text-size setting. It multiplies the system font scale rather than
+ * replacing it, and touches only `sp`.
  */
 @Composable
 fun AcWindowsTheme(
     textScale: Float = 1f,
-    dark: Boolean = isSystemInDarkTheme(),
+    theme: ThemeChoice = ThemeChoice.AUTO,
     content: @Composable () -> Unit,
 ) {
     val d = LocalDensity.current
-    val data = DataColors(Tokens.data(dark))
-    val chrome = ChromeColors(Tokens.chrome(dark), dark)
+    val dark = when (theme) {
+        ThemeChoice.AUTO -> isSystemInDarkTheme()
+        ThemeChoice.LIGHT -> false
+        ThemeChoice.DARK -> true
+    }
+    val palette = Tokens.of(dark)
+    (LocalView.current.context as? Activity)?.let { MatchSystemBars(it, palette) }
     CompositionLocalProvider(
         LocalDensity provides Density(density = d.density, fontScale = d.fontScale * textScale),
-        LocalData provides data,
-        LocalChrome provides chrome,
+        LocalPalette provides palette,
     ) {
-        MaterialTheme(colorScheme = schemeOf(chrome.raw, data.raw, dark), content = content)
+        MaterialTheme(colorScheme = schemeOf(palette)) {
+            CompositionLocalProvider(LocalTextStyle provides baseText, content = content)
+        }
     }
 }
 
-// Source-confidence colours. These name a STATUS, not a data series, so they sit outside
-// [Tokens.Data] (see confidenceColor).
-val OpenGreen = Color(0xFF34D399)
-val AcBlue = Color(0xFF60A5FA)
-val ClosedSlate = Color(0xFF64748B)
-val UnknownRed = Color(0xFFF87171)
-
-/** Temperature line and hot score bars. Clears 3:1 on both the light paper and the dark card. */
-val HotRedArgb = 0xFFEF4444.toInt()
+@Composable
+private fun MatchSystemBars(activity: Activity, palette: Palette) = SideEffect {
+    activity.window.decorView.setBackgroundColor(palette.bg)
+    WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+        isAppearanceLightStatusBars = !palette.dark
+        isAppearanceLightNavigationBars = !palette.dark
+    }
+}
 
 /**
- * Cold mark for the temperature line. White on a dark card. (Cold score bars use the ice
- * blue [Tokens.Data.coldBar] instead.)
- * Pure white on the light paper (#FDFCF9) is invisible, so that theme uses the heading ink.
+ * Shows [content] in the app's own theme and text size. Both are re-read whenever the screen
+ * comes back, because Settings may have changed them.
  */
-fun coldMarkArgb(dark: Boolean): Int = if (dark) 0xFFFFFFFF.toInt() else 0xFF211D18.toInt()
+fun ComponentActivity.setThemedContent(content: @Composable () -> Unit) = setEdgeToEdgeContent {
+    var cfg by remember { mutableStateOf(AppConfig.load(this)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { cfg = AppConfig.load(this) }
+    AcWindowsTheme(cfg.appTextScalePct / 100f, cfg.theme, content)
+}
+
+/** For a screen that brings its own [AcWindowsTheme]. */
+fun ComponentActivity.setEdgeToEdgeContent(content: @Composable () -> Unit) {
+    enableEdgeToEdge()
+    if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+    setContent(content = content)
+}
+
+/** The temperature line, and a score bar held down by heat, once a reading passes the hot mark. */
+val HotRedArgb = 0xFFF2484B.toInt()
 
 /** [highColor] at/above [highF], [lowColor] at/below [lowF], else [base]. */
 fun segmentTintArgb(
@@ -127,9 +136,6 @@ fun segmentTintArgb(
     else -> base
 }
 
-/**
- * The temperature line's color for one reading. A heat-limited score bar uses this same
- * result, so the bar is red only when the line is red. (A cold-limited bar is ice blue.)
- */
+/** The temperature line's colour for one reading. */
 fun tempLineArgb(tempF: Double, c: Comfort, baseArgb: Int, coldArgb: Int): Int =
     segmentTintArgb(tempF, baseArgb, c.tempLineHotF, c.tempLineColdF, HotRedArgb, coldArgb)
