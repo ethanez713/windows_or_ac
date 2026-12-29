@@ -132,7 +132,7 @@ object ForecastPanel {
         /** Returns the scale's labels, each with its line's height in the plot. */
         private fun drawPlot(height: Float): List<Pair<String, Float>> {
             if (widget.showDayNight) points.forEachIndexed { i, p ->
-                if (p.isDay == false) g.cell(c, cells.left(i), 0f, cells.left(i + 1), height, palette.night)
+                if (p.isDay == false) g.cell(c, cells.left(i), 0f, cells.left(i + 1), height, palette.nightVeil)
             }
             val plot = tempPlotOf(
                 points, unit, cells.width, height, 8 * dp + g.capHeight(TEXT_SP) / 2, widget.showTemp, widget.showDew,

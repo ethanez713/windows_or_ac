@@ -20,6 +20,8 @@ class Palette(
     val grid: Int,
     val night: Int,
     val day: Int,
+    /** [night] as a shade over the panel, for a widget whose card lets the wallpaper through. */
+    val nightVeil: Int,
     /** Stands in for the wallpaper behind a widget preview. */
     val wallpaper: Int,
     val ink: Int,
@@ -130,6 +132,7 @@ object Tokens {
         grid = 0xFF33414C.toInt(),
         night = 0xFF080B0E.toInt(),
         day = 0xFF182129.toInt(),
+        nightVeil = 0x91000000.toInt(),
         wallpaper = 0xFF26323B.toInt(),
         ink = 0xFFEEF2F5.toInt(),
         muted = 0xFFA3AFBA.toInt(),
@@ -157,6 +160,7 @@ object Tokens {
         grid = 0xFFC3CDD4.toInt(),
         night = 0xFFE3E9ED.toInt(),
         day = 0xFFFFFFFF.toInt(),
+        nightVeil = 0x1C121A20,
         wallpaper = 0xFFB9C8D2.toInt(),
         ink = 0xFF121A20.toInt(),
         muted = 0xFF4F5C67.toInt(),

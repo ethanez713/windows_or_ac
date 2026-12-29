@@ -51,4 +51,13 @@ class TokensTest {
             (0..300).zipWithNext { a, b -> assertTrue(Tokens.contrastRatio(p.aqiRamp(a.toDouble()), p.aqiRamp(b.toDouble())) < 1.1) }
         }
     }
+
+    @Test fun nightDarkensAnyWallpaperBehindASeeThroughWidget() {
+        for (dark in booleanArrayOf(true, false)) for (behind in intArrayOf(0x000000, 0x808080, 0xFFFFFF)) for (opacity in listOf(0.3f, 0.65f, 1f)) {
+            val p = Tokens.of(dark)
+            val card = Tokens.mix(behind, p.panel and 0xFFFFFF, opacity)
+            val shaded = Tokens.mix(card, p.nightVeil and 0xFFFFFF, (p.nightVeil ushr 24) / 255f)
+            assertTrue((shaded and 0xFF) <= (card and 0xFF))
+        }
+    }
 }
