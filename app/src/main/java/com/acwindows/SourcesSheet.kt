@@ -77,7 +77,7 @@ internal fun SourcesContent(
     val p = Skin.palette
     val context = LocalContext.current
     val c = state.consensus
-    fun time(ms: Long?) = ms?.let { cfg.clock.full(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()) }
+    fun time(ms: Long?) = ms?.let { cfg.clock.compact(minutesOf(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalDateTime().toString())) }
     Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 10.dp)) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Title("Sources", Modifier.weight(1f))
@@ -114,7 +114,8 @@ internal fun SourcesContent(
                 SourceProblemRow(info.name, words, Color(if (trouble == Trouble.NOT_COVERED) p.muted else p.red), open, link = info.url != null)
             }
         }
-        SecretsStore.Key.entries.filterNot(cfg.secrets::has).forEach { key ->
+        val answered = state.sources.map { it.source }
+        SecretsStore.Key.entries.filterNot { cfg.secrets.has(it) || it.id in answered }.forEach { key ->
             SourceProblemRow(sourceInfo(key.id).name, "add free key", Color(p.accentInk), Modifier.clickable(onClick = onKeys), link = false)
         }
         Row(Modifier.topRule().padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -136,7 +137,7 @@ private fun Double.round() = roundToInt().toString()
 
 
 
-private val COLUMNS = listOf(42f, 42f, 34f, 34f, 34f, 38f, 50f)
+private val COLUMNS = listOf(38f, 38f, 27f, 29f, 31f, 41f, 39f)
 
 /** Whether a row laid out for one line of names and numbers has run out of width for both. */
 @Composable

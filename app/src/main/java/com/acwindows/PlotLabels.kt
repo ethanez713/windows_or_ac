@@ -75,10 +75,8 @@ internal class PlotLabels(private val width: Float, private val height: Float, p
     /** Boxes riding just above or below a gridline, at the left edge and then the right. */
     fun beside(y: Float, w: Float, h: Float, inset: Float, belowFirst: Boolean = false): List<Box> =
         listOf(inset, (width - w - inset).coerceAtLeast(inset)).flatMap { left ->
-            val above = Box(left, y - gap - h, left + w, y - gap)
-            val below = Box(left, y + gap, left + w, y + gap + h)
-            if (belowFirst) listOf(below, above) else listOf(above, below)
-        }
+            listOf(Box(left, y - gap - h, left + w, y - gap), Box(left, y + gap, left + w, y + gap + h))
+        }.let { if (belowFirst) it.sortedByDescending(Box::top) else it }
 
     private companion object {
         const val REACH_COLUMNS = 16

@@ -46,6 +46,9 @@ internal class DayGraph(
         at(c, axisTop) { drawAxis(c, sel, cursor) }
     }
 
+    /** Where the present's line stands, which no label may cross. A dragged line would make them hop, so it doesn't count. */
+    private fun nowLine(height: Float): Box? = nowPosition?.let { Box(it * cells.cell - dp, 0f, it * cells.cell + dp, height) }
+
     private inline fun at(c: Canvas, top: Float, block: () -> Unit) {
         c.save()
         c.translate(0f, top)
@@ -81,7 +84,7 @@ internal class DayGraph(
             heightAt(plot.temps, x)?.let { g.dot(c, x, it, 4f, palette.hot) }
             heightAt(plot.dews, x)?.let { g.dot(c, x, it, 4f, palette.dew) }
         }
-        g.tempLabels(c, plot, levels, VALUE_SP, SCALE_SP, nameDew = true)
+        g.tempLabels(c, plot, levels, VALUE_SP, SCALE_SP, nameDew = true, reserved = listOfNotNull(nowLine(tempHeight)))
     }
 
     private fun heightAt(values: List<Double?>, x: Float): Float? =
@@ -105,13 +108,14 @@ internal class DayGraph(
         val cap = g.capHeight(VALUE_SP)
         val top = (stripHeight - cap) / 2
         val spots = PlotLabels(width, stripHeight, 3 * dp)
+        val now = nowLine(stripHeight)?.also(spots::avoid)
         fun write(text: String, candidates: (Float) -> List<Float>) {
             val w = g.width(text, VALUE_SP, g.type.bold)
             val box = spots.claim(candidates(w).map { Box(it, top, it + w, top + cap) }) ?: return
             val under = colorAt(cells.indexAt((box.left + box.right) / 2))
             g.text(c, text, box.left, box.bottom, VALUE_SP, g.type.bold, palette.inkOn(under), halo = under)
         }
-        write(strip.name) { listOf(4 * dp) }
+        write(strip.name) { listOfNotNull(4 * dp, now?.let { it.right + 4 * dp }) }
         val known = strip.values.indices.filter { strip.values[it] != null }
         val shown = when {
             known.isEmpty() -> { write("no readings") { w -> listOf((width - w) / 2) }; return }
@@ -137,6 +141,7 @@ internal class DayGraph(
 
         val spots = PlotLabels(width, rainHeight, 2.5f * dp)
         columns.forEach(spots::avoid)
+        nowLine(rainHeight)?.let(spots::avoid)
         spots.avoidLevel(rainHeight / 2)
         val wet = points.indices.filter { hasRain(points[it]) }
         if (points.all { it.precipProb == null && it.precipIn == null }) {

@@ -75,6 +75,13 @@ class PlotLabelsTest {
         place(List(3) { 60.0 + it }, List(3) { 40.0 }, w = 150f, h = 60f)
     }
 
+    @Test fun aScaleLabelKeptBelowItsLineTriesBothSidesFirst() {
+        val spots = PlotLabels(400f, 100f, 2f)
+        spots.avoid(Box(0f, 52f, 60f, 100f))
+        val box = spots.claim(spots.beside(50f, 30f, 9f, 4f, belowFirst = true))!!
+        assertTrue(box.top > 50f && box.left > 200f)
+    }
+
     @Test fun scaleLabelMovesToTheRightWhenTheCurveHoldsTheLeft() {
         val plot = TempPlot(List(24) { if (it < 12) 70.0 else 90.0 }, List(24) { if (it < 12) 71.0 else 50.0 }, width, height, 18f, 10.0)
         val label = labelTemps(plot, listOf(70), stroke, 3f, 4f, nameDew = true, measure = measure).first { it.ink == Ink.SCALE }
