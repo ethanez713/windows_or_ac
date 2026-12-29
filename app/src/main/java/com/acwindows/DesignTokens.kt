@@ -41,6 +41,8 @@ class Palette(
     /** Past the hot mark. [red] is the shade of it that reads as text. */
     val scorch: Int,
     val cold: Int,
+    /** Rings the white of a too-cold temperature line where the ground is too pale to show it. */
+    val frostEdge: Int = 0,
     val dew: Int,
     val rain: Int,
     val aqi: Int,
@@ -75,13 +77,13 @@ class Palette(
 
     fun temperature(tempF: Double, comfort: Comfort): Int = when {
         tempF >= comfort.tempLineHotF -> scorch
-        tempF <= comfort.tempLineColdF -> cold
+        tempF <= comfort.tempLineColdF -> WHITE
         else -> temp
     }
 
     fun temperatureInk(tempF: Double, comfort: Comfort): Int = when {
         tempF >= comfort.tempLineHotF -> red
-        tempF <= comfort.tempLineColdF -> coldInk
+        tempF <= comfort.tempLineColdF -> ink
         else -> tempInk
     }
 
@@ -204,6 +206,7 @@ object Tokens {
         hot = 0xFFE05A00.toInt(),
         scorch = 0xFFD90F1E.toInt(),
         cold = 0xFF0093D4.toInt(),
+        frostEdge = 0xFF59544F.toInt(),
         dew = 0xFF7A35F0.toInt(),
         rain = 0xFF0A5CF5.toInt(),
         aqi = 0xFFAC8200.toInt(),
@@ -270,6 +273,14 @@ object Tokens {
         }
         val alpha = Math.round((a ushr 24) + ((b ushr 24) - (a ushr 24)) * t)
         return (alpha shl 24) or ch(16) or ch(8) or ch(0)
+    }
+
+    /** [c] taken [amount] of the way to the grey of the same luminance. */
+    fun desaturate(c: Int, amount: Float): Int {
+        val v = luminance(c)
+        val s = if (v <= 0.0031308) v * 12.92 else 1.055 * Math.pow(v, 1 / 2.4) - 0.055
+        val level = Math.round(s.coerceIn(0.0, 1.0) * 255).toInt()
+        return blend(c, (c and 0xFF000000.toInt()) or (level shl 16) or (level shl 8) or level, amount)
     }
 
     private fun luminance(c: Int): Double {

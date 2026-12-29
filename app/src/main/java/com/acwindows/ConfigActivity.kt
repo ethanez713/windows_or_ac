@@ -182,7 +182,7 @@ private fun OpenWindowsSection(d: SettingsDraft, onChange: (SettingsDraft) -> Un
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val coldName = "Line blue below"
+        val coldName = "Line white below"
         Caption(coldName, Modifier.weight(1f), maxLines = 2)
         NumberBox(d.lineCold.text, { onChange(d.copy(lineCold = d.lineCold.copy(text = it))) }, coldName, Modifier.width(textDp(52f)))
         Caption("Line red above", Modifier.weight(1f), align = TextAlign.End, maxLines = 2)

@@ -49,17 +49,18 @@ top of the home screen.
 ## Encodings
 
 - **A condition is a colour and a texture together** (`Condition.kt`, `Textures.kt`): chevrons
-  for heat, snowflakes for cold, waves for humid air, drops for rain, bolts for storms, specks
+  for heat, frost glints for cold, waves for humid air, drops for rain, bolts for storms, specks
   for smoke. The same pair marks score bars, rain columns
   and the widget's WIN bar, so what a day is like can be read without its numbers. An open hour is plain.
-- A closed hour's bar is never shorter than one texture mark, so its reason shows at a score of 0.
+- Frost glints are too small to read as shapes: they should register as ice, not as symbols.
+- A closed hour's bar keeps a short stub at any score, so its reason shows at 0. A bar at 0 is
+  also greyed, which is what tells it from a small score.
 - Temperature and dew point share one axis because they share a unit. Neither needs a label:
   dew point is always the lower.
 - **A line shows its state only in its own colour and stroke**, never with marks set on it or a
-  change of thickness. Solid is comfortable and broken is not: the dew point turns to dots and
-  the temperature to dashes outside their full-score bands. The temperature is amber, red past
-  its hot mark and blue past its cold one, and turns quickly, because amber fading to blue goes
-  through grey.
+  change of thickness. The temperature is always solid: amber, white past its cold mark and red
+  past its hot one, turning quickly so no hour is a mix. Where the ground is too pale for white,
+  a dark edge rings it. Only the dew point breaks: solid inside its full-score band, dots outside.
 - Rain is columns: **height is the chance, width is the intensity**. At the plot edge, clamp
   a column's centre and never its width.
 - Air quality, UV and cloud are thin round-ended bars, since one running value has no shape to

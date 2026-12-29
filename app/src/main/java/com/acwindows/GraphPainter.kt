@@ -144,29 +144,33 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         }
     }
 
-    /** Its colour says which side of the comfort settings' hot and cold marks it is on; it is broken outside the full-score band. */
+    /** Always solid: its colour alone says which side of the comfort settings' hot and cold marks it is on. */
     fun temperature(c: Canvas, plot: TempPlot, points: List<ForecastPoint>, comfort: Comfort, widthDp: Float = TEMP_STROKE) {
-        stroke.color = Palette.BLACK
-        stroke.strokeWidth = widthDp * dp
-        stroke.shader = gradient(plot.cells, points.map { p -> p.tempF?.let { palette.temperature(it, comfort) } }, brisk = true)
-        line(c, plot.curve(plot.temps), TEMP_DASH, comfort.tempMinIdealF..comfort.tempIdealF) { points[it].tempF }
-        stroke.shader = null
+        val path = pathOf(plot.curve(plot.temps))
+        fun traced(width: Float, colors: (Double) -> Int) {
+            stroke.color = Palette.BLACK
+            stroke.strokeWidth = width * dp
+            stroke.shader = gradient(plot.cells, points.map { p -> p.tempF?.let(colors) }, brisk = true)
+            c.drawPath(path, stroke)
+            stroke.shader = null
+        }
+        if (palette.frostEdge != 0) traced(widthDp + FROST_EDGE) {
+            if (it <= comfort.tempLineColdF) palette.frostEdge else Tokens.withAlpha(palette.frostEdge, 0f)
+        }
+        traced(widthDp) { palette.temperature(it, comfort) }
     }
 
+    /** Solid inside the full-score band, dotted where it costs the hour. */
     fun dewPoint(c: Canvas, plot: TempPlot, points: List<ForecastPoint>, comfort: Comfort) {
         stroke.color = palette.dew
         stroke.strokeWidth = DEW_STROKE * dp
-        line(c, plot.curve(plot.dews), DEW_DOT, comfort.dewPointMinIdealF..comfort.dewPointIdealF) { points[it].dewPointF }
-    }
-
-    /** Solid while its reading is inside [comfortable], broken into [pattern] where it costs the hour. */
-    private fun line(
-        c: Canvas, curve: List<CurvePiece>, pattern: FloatArray, comfortable: ClosedFloatingPointRange<Double>, reading: (Int) -> Double?,
-    ) {
-        val (solid, broken) = curve.partition { piece -> midpoint(reading(piece.from), reading(piece.to)).let { it == null || it in comfortable } }
+        val comfortable = comfort.dewPointMinIdealF..comfort.dewPointIdealF
+        val (solid, dotted) = plot.curve(plot.dews).partition { piece ->
+            midpoint(points[piece.from].dewPointF, points[piece.to].dewPointF).let { it == null || it in comfortable }
+        }
         c.drawPath(pathOf(solid), stroke)
-        stroke.pathEffect = DashPathEffect(FloatArray(pattern.size) { pattern[it] * dp }, 0f)
-        c.drawPath(pathOf(broken), stroke)
+        stroke.pathEffect = DashPathEffect(FloatArray(DEW_DOT.size) { DEW_DOT[it] * dp }, 0f)
+        c.drawPath(pathOf(dotted), stroke)
         stroke.pathEffect = null
     }
 
@@ -201,33 +205,38 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
     fun scoreColor(p: ForecastPoint, comfort: Comfort): Int =
         palette.fill(conditionOf(p, comfort), veryHot = (p.tempF ?: 0.0) >= comfort.tempLineHotF)
 
-    /** A closed hour is never shorter than its own texture, so the reason shows even at a score of 0. */
+    /** A closed hour keeps a stub tall enough for a small mark; at a score of 0 it is also greyed. */
     fun scoreBars(
         c: Canvas, points: List<ForecastPoint>, comfort: Comfort, cells: Cells, top: Float, height: Float, full: Float, nowIndex: Int,
     ) {
         val gap = minOf(dp, cells.cell * 0.13f)
         val wide = cells.cell - 2 * gap
-        val floor = minOf(wide, TEXTURE_MAX * dp) + 2 * dp
+        val floor = CLOSED_FLOOR * dp
         val conditions = points.map { conditionOf(it, comfort) }
         val bars = points.mapIndexed { i, p ->
             val tall = maxOf(floor, (p.score / 100).toFloat() * full)
             Box(cells.left(i) + gap, top + height - tall, cells.left(i + 1) - gap, top + height)
         }
         fun alphaAt(i: Int) = if (i < nowIndex) PAST_ALPHA else 1f
-        bars.forEachIndexed { i, b -> bar(c, b.left, b.top, b.right, b.bottom, Tokens.withAlpha(scoreColor(points[i], comfort), alphaAt(i)), minOf(wide / 2, 3 * dp)) }
+        val colors = points.map { p ->
+            val color = scoreColor(p, comfort)
+            if (p.score.roundToInt() > 0) color else Tokens.desaturate(color, SPENT_DESATURATION)
+        }
+        bars.forEachIndexed { i, b -> bar(c, b.left, b.top, b.right, b.bottom, Tokens.withAlpha(colors[i], alphaAt(i)), minOf(wide / 2, 3 * dp)) }
 
         val perMark = ceil(TEXTURE_MIN * dp / wide).toInt()
         bars.indices.chunked(perMark).forEach { hours ->
             val condition = conditions[hours.first()]
             if (hours.size < perMark || hours.any { conditions[it] != condition }) return@forEach
-            val ink = Tokens.withAlpha(palette.textureOn(scoreColor(points[hours.first()], comfort)), alphaAt(hours.first()))
+            val ink = Tokens.withAlpha(palette.textureOn(colors[hours.first()]), alphaAt(hours.first()))
             stack(c, condition, Box(bars[hours.first()].left, hours.maxOf { bars[it].top }, bars[hours.last()].right, top + height), ink)
         }
     }
 
     /** [condition]'s mark repeated up [box] from its foot, as many as fit whole. */
     private fun stack(c: Canvas, condition: Condition, box: Box, ink: Int) {
-        val size = minOf(box.right - box.left, TEXTURE_MAX * dp) * 0.8f
+        val size = minOf(minOf(box.right - box.left, TEXTURE_MAX * dp) * 0.8f, (box.bottom - box.top) * 0.75f)
+        if (size < TEXTURE_SMALLEST * dp) return
         val pitch = size * 1.3f
         var y = box.bottom - pitch / 2 - 0.5f * dp
         while (y - size / 2 >= box.top) {
@@ -255,18 +264,21 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         const val CAP_HEIGHT = 0.71f
         const val TEMP_STROKE = 2.6f
         const val DEW_STROKE = 2.2f
+        const val FROST_EDGE = 2f
         const val PAST_ALPHA = 0.5f
         val EVEN_STEPS = listOf(0f, 0.25f, 0.5f, 0.75f)
         val BRISK_STEPS = listOf(0f, 0f, 0.5f, 1f)
         const val CLOUD_SPACING = 2.4f
 
-        /** On and off lengths in dp. The dew point is dots and the temperature dashes, so the two stay apart when both are broken. */
+        /** On and off lengths in dp. */
         val DEW_DOT = floatArrayOf(0.4f, 4.4f)
-        val TEMP_DASH = floatArrayOf(4.5f, 5f)
 
         /** The widths of bar, in dp, a texture fills: under the first it cannot be made out. */
         const val TEXTURE_MIN = 5f
         const val TEXTURE_MAX = 10f
+        const val TEXTURE_SMALLEST = 3f
+        const val CLOSED_FLOOR = 5f
+        const val SPENT_DESATURATION = 0.45f
     }
 }
 

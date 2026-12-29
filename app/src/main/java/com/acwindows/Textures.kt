@@ -25,7 +25,7 @@ internal class Textures {
         solid.color = ink
         val r = size / 2
         when (condition) {
-            Condition.COLD -> snowflake(c, x, y, r)
+            Condition.COLD -> frost(c, x, y, r)
             Condition.RAIN -> drop(c, x, y, r)
             Condition.HOT -> rising(c, x, y, r)
             Condition.HUMID -> waves(c, x, y, r)
@@ -35,14 +35,22 @@ internal class Textures {
         }
     }
 
-    private fun snowflake(c: Canvas, x: Float, y: Float, r: Float) {
-        line.strokeWidth = r * 0.36f
-        for (degrees in intArrayOf(90, 30, -30)) {
-            val a = Math.toRadians(degrees.toDouble())
-            val dx = (r * 0.92f * cos(a)).toFloat()
-            val dy = (r * 0.92f * sin(a)).toFloat()
-            c.drawLine(x - dx, y - dy, x + dx, y + dy, line)
-        }
+    /** Glints too small to read as shapes, mirrored from one place to the next so they do not line up: frost on water. */
+    private fun frost(c: Canvas, x: Float, y: Float, r: Float) {
+        val side = if (((x + y) / (2 * r)).toInt() % 2 == 0) 1f else -1f
+        for ((dx, dy, reach) in GLINTS) glint(c, x + side * dx * r, y + dy * r, reach * r)
+    }
+
+    private fun glint(c: Canvas, x: Float, y: Float, r: Float) {
+        val waist = r * 0.2f
+        path.rewind()
+        path.moveTo(x, y - r)
+        path.quadTo(x + waist, y - waist, x + r, y)
+        path.quadTo(x + waist, y + waist, x, y + r)
+        path.quadTo(x - waist, y + waist, x - r, y)
+        path.quadTo(x - waist, y - waist, x, y - r)
+        path.close()
+        c.drawPath(path, solid)
     }
 
     private fun drop(c: Canvas, x: Float, y: Float, r: Float) {
@@ -95,6 +103,8 @@ internal class Textures {
     }
 
     private companion object {
+        /** Offsets and reach of each glint, as shares of the mark's half side. */
+        val GLINTS = listOf(Triple(-0.38f, -0.28f, 0.55f), Triple(0.48f, 0.42f, 0.38f), Triple(0.42f, -0.68f, 0.2f))
         val SPECKS = listOf(-0.6f to -0.62f, 0.45f to -0.72f, -0.05f to -0.05f, 0.68f to 0.12f, -0.66f to 0.45f, 0.18f to 0.72f)
     }
 }
