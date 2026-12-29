@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The window behind a screen until Compose draws; the same value as Palette.bg. -->
-    <color name="window">#F1F4F6</color>
+    <color name="window">#F4F3F1</color>
     <!-- tools/make_play_icon.py redraws the launcher icon from these. -->
-    <color name="ic_launcher_background">#0B0F13</color>
-    <color name="ic_launcher_casing">#EEF2F5</color>
-    <color name="ic_launcher_mercury">#36D1BE</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="ic_launcher_casing">#38332F</color>
+    <color name="ic_launcher_glass">#F1EEEA</color>
+    <color name="ic_launcher_mercury">#E8241C</color>
+    <color name="ic_launcher_glint">#FF9A8C</color>
 </resources>

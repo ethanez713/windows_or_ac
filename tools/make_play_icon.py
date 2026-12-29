@@ -21,12 +21,14 @@ import argparse
 import pathlib
 import struct
 import zlib
-from math import hypot
+from math import atan2, cos, degrees, hypot, radians, sin
 
 # ── palette (mirrors res/values/colors.xml) ──
-BACKGROUND = (0x0B, 0x0F, 0x13)
-CASING = (0xEE, 0xF2, 0xF5)
-MERCURY = (0x36, 0xD1, 0xBE)
+BACKGROUND = (0xFF, 0xFF, 0xFF)
+CASING = (0x38, 0x33, 0x2F)
+GLASS = (0xF1, 0xEE, 0xEA)
+MERCURY = (0xE8, 0x24, 0x1C)
+GLINT = (0xFF, 0x9A, 0x8C)
 
 VIEWPORT = 108.0
 
@@ -50,16 +52,33 @@ def round_rect(cx: float, cy: float, w: float, h: float, r: float):
     return sdf
 
 
-# Painted in order; later shapes sit on top. The stem's square bottom and the mercury
-# column's lower end are covered by their bulbs, exactly as in the vector drawable.
+def arc(cx: float, cy: float, r: float, start: float, end: float, w: float):
+    """Signed distance to a round-capped stroke of width w along a circle, between two angles in degrees."""
+    ends = [(cx + r * cos(radians(a)), cy + r * sin(radians(a))) for a in (start, end)]
+
+    def sdf(x, y):
+        if start <= degrees(atan2(y - cy, x - cx)) % 360 <= end:
+            return abs(hypot(x - cx, y - cy) - r) - w / 2
+        return min(hypot(x - ex, y - ey) for ex, ey in ends) - w / 2
+
+    return sdf
+
+
+# Painted in order; later shapes sit on top. A stem and its bulb are two shapes that overlap.
 SHAPES = [
-    (round_rect(58, 50.5, 16, 51, 8), CASING),     # stem capsule, y 25..76
-    (circle(58, 70, 14), CASING),                  # bulb
-    (round_rect(58, 57, 8, 34, 4), MERCURY),       # mercury column, y 40..74
-    (circle(58, 70, 9), MERCURY),                  # mercury bulb
-    (round_rect(42, 34.5, 8, 3.4, 1.7), CASING),   # scale marks
-    (round_rect(42, 45.5, 8, 3.4, 1.7), CASING),
-    (round_rect(42, 56.5, 8, 3.4, 1.7), CASING),
+    (round_rect(54, 20, 28, 60, 0), CASING),
+    (circle(54, 62, 24), CASING),
+    (round_rect(54, 20, 21, 60, 0), GLASS),
+    (circle(54, 62, 20.5), GLASS),
+    (round_rect(54, 40.25, 9, 29.5, 4.5), MERCURY),
+    (circle(54, 62, 18), MERCURY),
+    (round_rect(63.8, 22, 6.8, 2.4, 1.2), CASING),
+    (round_rect(63.8, 29, 6.8, 2.4, 1.2), CASING),
+    (round_rect(63.8, 36, 6.8, 2.4, 1.2), CASING),
+    (arc(54, 62, 11.7, 172, 242.5, 3.4), GLINT),
+    (circle(50.5, 60.6, 1.4), BACKGROUND),
+    (circle(57.5, 60.6, 1.4), BACKGROUND),
+    (arc(54, 62.6, 4.6, 25, 155, 1.8), BACKGROUND),
 ]
 
 

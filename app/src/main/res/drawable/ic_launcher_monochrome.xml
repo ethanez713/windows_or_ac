@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Themed-icon (Android 13+) layer. The system tints this with one colour drawn from the
-  wallpaper, so the mercury can't be a second colour — the shape alone has to say
-  "thermometer". Hence a solid silhouette plus the scale marks, matching the foreground's
-  geometry exactly so the themed and full-colour icons sit at the same size and position.
+  Themed-icon (Android 13+) layer: the foreground's geometry in the one colour the system
+  tints it with. The glass and the face are holes, which is what keeps them without a
+  second colour.
 
   Black is a placeholder: only the alpha channel survives the tint.
 -->
@@ -15,17 +14,15 @@
 
     <path
         android:fillColor="#000000"
-        android:pathData="M50,33 A8,8 0 0 1 66,33 L66,76 L50,76 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M40,-2 L68,-2 L68,42.51 A24,24 0 1 1 40,42.51 Z M43.5,-2 L64.5,-2 L64.5,44.39 A20.5,20.5 0 1 1 43.5,44.39 Z" />
     <path
         android:fillColor="#000000"
-        android:pathData="M44,70 A14,14 0 1 0 72,70 A14,14 0 1 0 44,70 Z" />
+        android:fillType="evenOdd"
+        android:pathData="M49.5,30 A4.5,4.5 0 0 1 58.5,30 L58.5,44.57 A18,18 0 1 1 49.5,44.57 Z M49.1,60.6 A1.4,1.4 0 1 0 51.9,60.6 A1.4,1.4 0 1 0 49.1,60.6 Z M56.1,60.6 A1.4,1.4 0 1 0 58.9,60.6 A1.4,1.4 0 1 0 56.1,60.6 Z M49.02,64.92 A5.5,5.5 0 0 0 58.98,64.92 L57.35,64.16 A3.7,3.7 0 0 1 50.65,64.16 Z" />
     <path
-        android:fillColor="#000000"
-        android:pathData="M39.7,32.8 L44.3,32.8 A1.7,1.7 0 0 1 44.3,36.2 L39.7,36.2 A1.7,1.7 0 0 1 39.7,32.8 Z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M39.7,43.8 L44.3,43.8 A1.7,1.7 0 0 1 44.3,47.2 L39.7,47.2 A1.7,1.7 0 0 1 39.7,43.8 Z" />
-    <path
-        android:fillColor="#000000"
-        android:pathData="M39.7,54.8 L44.3,54.8 A1.7,1.7 0 0 1 44.3,58.2 L39.7,58.2 A1.7,1.7 0 0 1 39.7,54.8 Z" />
+        android:strokeColor="#000000"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M61.6,22 L66,22 M61.6,29 L66,29 M61.6,36 L66,36" />
 </vector>
