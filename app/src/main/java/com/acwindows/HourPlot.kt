@@ -114,3 +114,10 @@ internal fun labelTemps(
     }
     return labels
 }
+
+/** Where to centre a tag beside each of evenly spaced bars: on its bar, or spread about their middle when the bars are thinner than the type. */
+internal fun tagCentres(barCentres: List<Float>, minPitch: Float): List<Float> {
+    val pitch = barCentres.zipWithNext { a, b -> b - a }.firstOrNull() ?: return barCentres
+    val middle = (barCentres.first() + barCentres.last()) / 2
+    return barCentres.indices.map { middle + (it - barCentres.lastIndex / 2f) * maxOf(pitch, minPitch) }
+}

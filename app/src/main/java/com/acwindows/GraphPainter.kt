@@ -2,7 +2,9 @@ package com.acwindows
 
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Shader
 import android.graphics.Typeface
 import kotlin.math.roundToInt
 
@@ -13,6 +15,7 @@ import kotlin.math.roundToInt
 internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: Float, val sp: Float) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val cellFill = Paint()
+    private val sweepFill = Paint(Paint.DITHER_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val glyphs = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
 
@@ -44,6 +47,20 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
     fun cell(c: Canvas, left: Float, top: Float, right: Float, bottom: Float, color: Int) {
         cellFill.color = color
         c.drawRect(left.roundToInt().toFloat(), top, right.roundToInt().toFloat(), bottom, cellFill)
+    }
+
+    /** One running value as a gradient through its hours' colours; it fades out where there is no reading. */
+    fun sweep(c: Canvas, cells: Cells, top: Float, height: Float, colors: List<Int?>, outline: Int) {
+        var last = colors.firstNotNullOfOrNull { it } ?: return
+        val hues = colors.map { hue -> hue?.also { last = it } ?: Tokens.withAlpha(last, 0f) }
+        sweepFill.shader = LinearGradient(
+            cells.centre(0), 0f, cells.centre(maxOf(1, hues.lastIndex)), 0f,
+            (hues + hues.takeIf { it.size == 1 }.orEmpty()).toIntArray(), null, Shader.TileMode.CLAMP,
+        )
+        c.drawRect(0f, top, cells.width, top + height, sweepFill)
+        stroke.color = outline
+        stroke.strokeWidth = 0.75f * dp
+        c.drawRect(0f, top, cells.width, top + height, stroke)
     }
 
     fun bar(c: Canvas, left: Float, top: Float, right: Float, bottom: Float, color: Int, radius: Float = 0f) {

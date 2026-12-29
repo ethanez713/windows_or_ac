@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Typeface
 import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.LocalDate
@@ -25,9 +26,12 @@ object ForecastPanel {
     private const val ROOMY_HEIGHT = 140f
 
     private const val HEADER_H = 24f
-    private const val SCORE_H = 14f
-    private const val STRIP_H = 7f
+    private const val STRIP_H = 5f
+    private const val STRIP_GAP = 2f
     private const val TEXT_SP = 12f
+    private const val TAG_SP = 11f
+    private const val GUTTER_EDGE = 7f
+    private const val GUTTER_GAP = 4f
     private const val STALE_MS = 60 * 60_000L
 
     fun render(
@@ -67,62 +71,82 @@ object ForecastPanel {
         val palette = g.palette
         val w = bmp.width.toFloat()
         val h = bmp.height.toFloat()
-        val cells = Cells(points.size, w)
         val roomy = w >= ROOMY_WIDTH * dp && h >= ROOMY_HEIGHT * dp
+        val strips = strips()
+        val gutter = gutter()
+        val cells = Cells(points.size, w - gutter)
 
         fun draw() {
             c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, w, h), CORNER_DP * dp, CORNER_DP * dp, Path.Direction.CW) })
-            val strips = strips()
             val axisH = maxOf(18 * dp, g.capHeight(TEXT_SP) + 10 * dp)
-            val stripsH = strips.sumOf { (it.height + 2) * dp.toDouble() }.toFloat() + if (strips.isEmpty()) 0f else 2 * dp
             val top = maxOf(HEADER_H * dp, g.capHeight(TEXT_SP + 1) + 14 * dp)
-            val bottom = h - axisH - stripsH
+            val gap = STRIP_GAP * dp
+            val barH = STRIP_H * dp
+            val bottom = h - axisH - if (strips.isEmpty()) 0f else strips.size * (barH + gap) + gap
+            val barTops = strips.indices.map { bottom + 2 * gap + it * (barH + gap) }
+            val tags = tagCentres(barTops.map { it + barH / 2 }, g.capHeight(TAG_SP) + 2.5f * dp)
+            strips.zip(tags).forEach { (strip, y) -> gutterText(strip.tag, y, TAG_SP, g.type.bold, strip.ink) }
             c.save()
-            c.translate(0f, top)
-            drawPlot(bottom - top)
-            c.restore()
-            var y = bottom + 4 * dp
-            strips.forEach { strip ->
-                points.forEachIndexed { i, p ->
-                    strip.color(p)?.let { g.cell(c, cells.left(i), y, cells.left(i + 1) - strip.gap, y + strip.height * dp, it) }
-                }
-                y += (strip.height + 2) * dp
-            }
+            c.translate(gutter, 0f)
+            strips.zip(barTops).forEach { (strip, y) -> g.sweep(c, cells, y, barH, points.map(strip.color), palette.line) }
             g.upright(c, nowPosition * cells.cell, top, bottom, palette.ink, 1f)
+            c.translate(0f, top)
+            val scale = drawPlot(bottom - top)
+            c.restore()
+            val floor = tags.firstOrNull()?.let { it - g.capHeight(TAG_SP) / 2 } ?: bottom
+            val half = g.capHeight(TEXT_SP) / 2
+            scale.map { (text, y) -> text to top + y }
+                .filter { (_, y) -> y - half >= top && y + half + 2 * dp < floor }
+                .forEach { (text, y) -> gutterText(text, y, TEXT_SP, g.type.medium, palette.muted) }
             drawHeader(top)
             drawAxis(axisH)
             icon(R.drawable.ic_refresh, w - 20 * dp, h - 18 * dp, 12f, palette.muted)
         }
 
-        private class Strip(val height: Float, val gap: Float = 0f, val color: (ForecastPoint) -> Int?)
+        private class Strip(val tag: String, val ink: Int, val color: (ForecastPoint) -> Int?)
 
         private fun strips(): List<Strip> = buildList {
-            if (widget.showScore) add(Strip(SCORE_H, gap = if (cells.cell > 4 * dp) dp else 0f) { p ->
+            if (widget.showScore) add(Strip("WIN", palette.accentInk) { p ->
                 Tokens.withAlpha(g.scoreColor(p, comfort), if (p.score >= comfort.openScoreMin) 1f else 0.45f)
             })
             if (roomy) {
-                if (widget.showAqi) add(Strip(STRIP_H) { p -> p.aqi?.let(palette::aqiBand) })
-                if (widget.showUv) add(Strip(STRIP_H) { p -> p.uvIndex?.let(palette::uvBand) })
-                if (widget.showCloud) add(Strip(STRIP_H) { p -> p.cloudPct?.let(palette::cloudBand) })
+                if (widget.showAqi) add(Strip("AIR", palette.aqiInk) { p -> p.aqi?.let { palette.aqiRamp(it.toDouble()) } })
+                if (widget.showUv) add(Strip("UV", palette.uvInk) { p -> p.uvIndex?.let(palette::uvRamp) })
+                if (widget.showCloud) add(Strip("cld", palette.muted) { p -> p.cloudPct?.let(palette::cloudBand) })
             }
+        }.filter { strip -> points.any { strip.color(it) != null } }
+
+        /** The column left of the graph that names the bars and carries the temperature scale. */
+        private fun gutter(): Float {
+            val temps = if (widget.showTemp) points.mapNotNull { it.tempF } else emptyList()
+            val dews = if (widget.showDew) points.mapNotNull { it.dewPointF } else emptyList()
+            val scale = (temps + dews).let { listOfNotNull(it.minOrNull(), it.maxOrNull()) }.map { g.width(unit.deg(it), TEXT_SP, g.type.medium) }
+            val widest = (scale + strips.map { g.width(it.tag, TAG_SP, g.type.bold) }).maxOrNull() ?: return 0f
+            return widest + (GUTTER_EDGE + GUTTER_GAP) * dp
         }
 
-        private fun drawPlot(height: Float) {
+        private fun gutterText(text: String, centreY: Float, sizeSp: Float, face: Typeface, ink: Int) = g.text(
+            c, text, gutter - GUTTER_GAP * dp - g.width(text, sizeSp, face), centreY + g.capHeight(sizeSp) / 2, sizeSp, face, ink,
+        )
+
+        /** Returns the scale's labels, each with its line's height in the plot. */
+        private fun drawPlot(height: Float): List<Pair<String, Float>> {
             if (widget.showDayNight) points.forEachIndexed { i, p ->
                 if (p.isDay == false) g.cell(c, cells.left(i), 0f, cells.left(i + 1), height, palette.night)
             }
             val plot = tempPlotOf(
-                points, unit, w, height, 8 * dp + g.capHeight(TEXT_SP) / 2, widget.showTemp, widget.showDew,
+                points, unit, cells.width, height, 8 * dp + g.capHeight(TEXT_SP) / 2, widget.showTemp, widget.showDew,
             )
             val levels = levelsOf(plot, height)
-            levels.forEach { g.level(c, plot.y(it.toDouble()), w, palette.line) }
+            levels.forEach { g.level(c, plot.y(it.toDouble()), cells.width, palette.line) }
             val columns = if (!widget.showRain) emptyList() else g.rainColumns(c, points, 60, cells, height, height, alpha = 0.6f) { p ->
                 hasRain(p) && !(widget.hideUnlikelyRain && (p.precipProb ?: 0.0) < comfort.rainProbIdeal && (p.precipIn ?: 0.0) <= 0)
             }
             if (widget.showDew) g.dewPoint(c, plot, points, comfort)
             if (widget.showTemp) g.temperature(c, plot, points, comfort, widthDp = 2.4f)
             val rainLabel = if (columns.isEmpty()) null else drawRainPeak(height, plot)
-            g.tempLabels(c, plot, levels, TEXT_SP, TEXT_SP, nameDew = false, reserved = listOfNotNull(rainLabel), now = nowLine(height))
+            g.tempLabels(c, plot, emptyList(), TEXT_SP, TEXT_SP, nameDew = false, reserved = listOfNotNull(rainLabel), now = nowLine(height))
+            return if (plot.temps.any { it != null } || plot.dews.any { it != null }) levels.map { "$it°" to plot.y(it.toDouble()) } else emptyList()
         }
 
         /** A small widget has room for two lines, the mild and the hot; a day that reaches neither gets round ones. */
@@ -139,7 +163,7 @@ object ForecastPanel {
         private fun drawRainPeak(height: Float, plot: TempPlot): Box? {
             val peak = points.maxWith(compareBy({ it.precipProb ?: 0.0 }, { it.precipIn ?: 0.0 }))
             val text = rainText(peak)
-            val spots = PlotLabels(w, height, 2.5f * dp)
+            val spots = PlotLabels(cells.width, height, 2.5f * dp)
             (plot.curve(plot.temps) + plot.curve(plot.dews)).forEach { spots.avoidCurve(it.a, it.b, 1.5f * dp) }
             spots.avoid(nowLine(height))
             val textW = g.width(text, TEXT_SP, g.type.bold)
@@ -199,13 +223,14 @@ object ForecastPanel {
             val baseline = h - (height - g.capHeight(TEXT_SP)) / 2
             val text = timeOf(nowMs)
             val wide = g.width(text, TEXT_SP, g.type.bold)
-            val left = (nowPosition * cells.cell - wide / 2).coerceIn(12 * dp, w - wide - 26 * dp)
+            val left = (gutter + nowPosition * cells.cell - wide / 2).coerceIn(maxOf(gutter, 12 * dp), w - wide - 26 * dp)
             g.text(c, text, left, baseline, TEXT_SP, g.type.bold, palette.ink)
-            val taken = left - 5 * dp..left + wide + 5 * dp
+            val taken = left - gutter - 5 * dp..left - gutter + wide + 5 * dp
             val weekday = DateTimeFormatter.ofPattern("EEE")
-            axisTicks(points, clock, cells, 12 * dp, 4 * dp, taken, label = { p ->
+            axisTicks(points, clock, cells, maxOf(0f, 12 * dp - gutter), 4 * dp, taken, label = { p ->
                 if (minutesOf(p.time) == 0) LocalDate.parse(p.time.take(10)).format(weekday) else clock.short(minutesOf(p.time))
             }) { g.width(it, TEXT_SP, g.type.semibold) }
+                .map { (x, label) -> gutter + x to label }
                 .filter { (x, label) -> x + g.width(label, TEXT_SP, g.type.semibold) < w - 24 * dp }
                 .forEach { (x, label) -> g.text(c, label, x, baseline, TEXT_SP, g.type.semibold, palette.muted) }
         }

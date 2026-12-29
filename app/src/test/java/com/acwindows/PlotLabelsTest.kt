@@ -75,6 +75,11 @@ class PlotLabelsTest {
         place(List(3) { 60.0 + it }, List(3) { 40.0 }, w = 150f, h = 60f)
     }
 
+    @Test fun tagsSitOnTallBarsAndSpreadAboutThinOnes() {
+        assertEquals(listOf(10f, 30f, 50f), tagCentres(listOf(10f, 30f, 50f), 12f))
+        assertEquals(listOf(18f, 30f, 42f), tagCentres(listOf(24f, 30f, 36f), 12f))
+    }
+
     @Test fun anUprightAtTheLeftEdgePushesScaleLabelsPastIt() {
         val now = Box(5f, 0f, 7f, 100f)
         val spots = PlotLabels(400f, 100f, 2f).apply { avoid(now) }

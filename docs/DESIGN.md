@@ -48,7 +48,8 @@ and controls, Barlow Semi Condensed for numbers and anything in a table or on a 
 - Rain is columns: **height is the chance, width is the intensity**. At the plot edge, clamp
   a column's centre and never its width.
 - Score, air quality, UV and cloud are strips of hours, since one running value has no shape
-  to plot.
+  to plot. The widget draws each as one gradient, tagged in the gutter beside it, because its
+  bars are too thin to hold a number.
 - "Now" is drawn at the real clock time, so the gap to the edge of the widget's graph shows
   how old its data is.
 - Weather glyphs come from the hour's own rain and thunder chances (`wxRank`), so an icon

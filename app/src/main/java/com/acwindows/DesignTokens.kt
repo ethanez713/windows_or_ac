@@ -87,6 +87,19 @@ class Palette(
         else -> storm
     }
 
+    /** [aqiBand] blended: each category's own hue sits at the middle of its range. */
+    fun aqiRamp(value: Double): Int = ramp(value, AQI_MIDDLES, listOf(uv, aqi, hot, red, storm))
+
+    fun uvRamp(index: Double): Int = if (index < 0.2) night else ramp(index, UV_MIDDLES, listOf(uv, aqi, hot, red, storm))
+
+    private fun ramp(value: Double, middles: DoubleArray, hues: List<Int>): Int {
+        val above = middles.indexOfFirst { value < it }
+        if (above == 0) return hues.first()
+        if (above < 0) return hues.last()
+        val from = middles[above - 1]
+        return Tokens.mix(hues[above - 1], hues[above], ((value - from) / (middles[above] - from)).toFloat())
+    }
+
     fun cloudBand(pct: Double): Int =
         Tokens.mix(night, cloud, (pct / 100).toFloat().coerceIn(MIN_CLOUD_TINT, 1f))
 
@@ -97,6 +110,9 @@ class Palette(
     private companion object {
         const val BLACK = 0xFF000000.toInt()
         const val WHITE = 0xFFFFFFFF.toInt()
+
+        val AQI_MIDDLES = doubleArrayOf(25.0, 75.0, 125.0, 175.0, 250.0)
+        val UV_MIDDLES = doubleArrayOf(1.5, 4.5, 7.0, 9.5, 12.0)
 
         /** A clear hour still shows as a cell, unlike an hour with no reading. */
         const val MIN_CLOUD_TINT = 0.05f

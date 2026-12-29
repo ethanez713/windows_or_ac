@@ -42,4 +42,13 @@ class TokensTest {
         val widths = listOf(0.0, 0.04, 0.05, 0.1, 0.3, 1.0).map(Tokens::rainWidth)
         assertEquals(widths.sorted(), widths)
     }
+
+    @Test fun rampsReachEachCategorysHueAndNeverJump() {
+        for (dark in booleanArrayOf(true, false)) {
+            val p = Tokens.of(dark)
+            listOf(25, 75, 125, 175, 250).forEach { assertEquals(p.aqiBand(it), p.aqiRamp(it.toDouble())) }
+            listOf(1.5, 4.5, 7.0, 9.5, 12.0).forEach { assertEquals(p.uvBand(it), p.uvRamp(it)) }
+            (0..300).zipWithNext { a, b -> assertTrue(Tokens.contrastRatio(p.aqiRamp(a.toDouble()), p.aqiRamp(b.toDouble())) < 1.1) }
+        }
+    }
 }
