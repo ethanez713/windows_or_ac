@@ -16,9 +16,9 @@ entirely on the phone: no account, no server, no telemetry.
     <td width="33%"><img src="docs/screenshots/sources.png" alt="Data sources panel"></td>
   </tr>
   <tr>
-    <td valign="top"><b>The week at a glance.</b> Each bar is one hour's score. Green hours are worth opening up for; the colour of the others says what ruled them out.</td>
-    <td valign="top"><b>When to switch.</b> On a hot day the score falls away by mid-afternoon, and the flags mark when to close up and when to open again.</td>
-    <td valign="top"><b>Sources you can check.</b> Every provider's reading is listed next to the consensus. One that fails is shown with its error and left out.</td>
+    <td valign="top"><b>The week at a glance.</b> One row per day, in weeks: the range, the hours worth opening up for, and what rules out the rest. The open day has the whole graph.</td>
+    <td valign="top"><b>When to switch.</b> On a hot day the score falls away by mid-afternoon. The open hours are listed, and one line reads out any hour you touch.</td>
+    <td valign="top"><b>Sources you can check.</b> Every provider's reading is listed under the weighted median. One that fails is shown with its error and left out.</td>
   </tr>
 </table>
 
@@ -30,9 +30,9 @@ rain chance, and when the windows are worth opening. It resizes from 3×2 to ful
 ## What it does
 
 - **One number per hour.** A 0–100 Open-Window Score for every hour of the next two weeks,
-  with the times to open up and close up flagged on each day.
-- **Says why.** Too hot, too humid, too cold, smoky or raining: each blocked hour is
-  coloured by the factor that blocked it.
+  with the hours to open up listed on each day.
+- **Says why.** Too hot, too humid, too cold, smoky or raining: each closed day
+  names the factor that closed it.
 - **Doesn't trust one forecast.** Open-Meteo, the US National Weather Service and MET
   Norway need no key. Tomorrow.io, Pirate Weather and EPA AirNow join when you add a key.
   The consensus is a weighted median, with a confidence drawn from how far the sources
@@ -83,4 +83,5 @@ in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md); the rules behind the charts are i
 
 ## License
 
-[GPL-3.0](LICENSE). The weather glyphs are Google's Material Symbols (Apache-2.0).
+[GPL-3.0](LICENSE). The icons are [Lucide](https://lucide.dev) (ISC); the typefaces are
+Barlow and Piazzolla (SIL OFL 1.1). Their licences are in `app/src/main/res/raw`.

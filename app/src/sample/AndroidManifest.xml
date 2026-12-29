@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sample build has no network at all, so nothing in it can be anything but sample data. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
+    <application android:label="AC sample" tools:replace="android:label">
+        <!-- adb shell am start -n com.acwindows.sample/com.acwindows.SampleActivity -e scene OFFLINE -->
+        <activity
+            android:name=".SampleActivity"
+            android:exported="true"
+            android:label="AC sample"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.App">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

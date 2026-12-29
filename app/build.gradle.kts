@@ -22,6 +22,12 @@ android {
         release {
             isMinifyEnabled = false
         }
+        // Invented weather behind a scene switch, installed beside the real app: see SampleActivity.
+        create("sample") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".sample"
+            matchingFallbacks += "debug"
+        }
     }
 
     compileOptions {
@@ -43,11 +49,16 @@ android {
     sourceSets {
         getByName("test").java.srcDir("src/sharedTest/java")
         getByName("androidTest").java.srcDir("src/sharedTest/java")
+        getByName("sample").java.srcDir("src/sampleData/java")
     }
     // Robolectric needs the merged resources/assets/manifest to inflate layouts and load
     // fonts/drawables — without this the widget render tests see no resources.
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // SceneShots reads these, so a changed look has to run it again.
+        unitTests.all { test ->
+            listOf("ACW_SHOTS", "ACW_LOOK", "ACW_SCENES").forEach { test.inputs.property(it, System.getenv(it).orEmpty()) }
+        }
     }
 }
 

@@ -43,16 +43,16 @@ Either path works — both are free and local:
 ## 3. Set your location
 
 The app opens on your current location and asks for the permission. To use a place instead,
-or to grant nothing, tap the place name (or gear → **Manage locations**) and add an address
+or to grant nothing, tap the place name (or gear → **Locations**) and add an address
 or a latitude/longitude. Comfort thresholds are on the gear screen.
 
 ## 4. Add the widget
 
 Long-press an empty spot on your home screen → **Widgets** → **AC / Windows**. Its settings
 open first: the place, how many hours ahead, and which series to draw. Long-press the placed
-widget to reopen them.
+widget to reopen them, or use gear → **Places and widgets**.
 
-Tap the widget to refresh it at once. It also refreshes itself about every 10 minutes.
+Tap its refresh icon to update it at once. It also refreshes itself about every 10 minutes.
 
 ## Local build & emulator (no Android Studio)
 
@@ -127,11 +127,11 @@ apps while it runs.
 
 - **The widget's now-line sits well inside the chart** — it hasn't refreshed in a
   while. Aggressive battery optimization is the usual cause (Doze also stretches the
-  10-minute tick when the phone is idle). Tap the widget to refresh, and exempt the
+  10-minute tick when the phone is idle). Tap its refresh icon, and exempt the
   app from battery optimization in Settings to keep it on schedule.
-- **"No weather source could be reached"** — check the phone's internet. Tap the
-  sources line in the app to see each provider's error. NWS covers only the US, so
-  elsewhere it is listed as failed and the others carry the forecast.
+- **"No forecast"** — check the phone's internet. Tap the source count at the top of the
+  app to see each provider's error. NWS covers only the US, so elsewhere it is listed as
+  not covering the place and the others carry the forecast.
 - **Address lookup finds nothing** — `Geocoder` is backed by the device's own
   geocoding service, which some de-Googled ROMs don't ship. Enter a
   latitude/longitude by hand instead; everything else works the same.
@@ -146,7 +146,8 @@ A refresh runs through these in order:
 | Parse each response into one row type and one unit system | `ProviderJson.kt` |
 | Run them in parallel and stop waiting for stragglers | `WeatherRepository.kt` |
 | Merge the current readings; merge rain and score each hour | `Consensus.kt`, `ForecastBuilder.kt`, `Score.kt` |
-| Show it in the app | `AppViewModel.kt`, `ForecastScreen.kt`, `DayCard.kt`, `Drawer.kt` |
+| Show it in the app | `AppViewModel.kt`, `ForecastScreen.kt`, `OpenDay.kt`, `DayRow.kt` |
+| Draw the graph, for both | `DayGraph.kt`, `GraphPainter.kt`, `PlotLabels.kt` |
 | Show it in the widget | `RefreshWorker.kt`, `WidgetCache.kt`, `ForecastPanel.kt` |
 
 Two rules hold throughout. Temperatures are °F everywhere except at the display edge
