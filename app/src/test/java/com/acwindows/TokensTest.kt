@@ -15,7 +15,7 @@ class TokensTest {
 
     @Test fun everyTextColourReadsOnEveryGroundItIsWrittenOn() = themes.forEach { p ->
         val inks = mapOf(
-            "ink" to p.ink, "muted" to p.muted, "accentInk" to p.accentInk, "hotInk" to p.hotInk, "coldInk" to p.coldInk, "dewInk" to p.dewInk,
+            "ink" to p.ink, "muted" to p.muted, "accentInk" to p.accentInk, "hotInk" to p.hotInk, "tempInk" to p.tempInk, "coldInk" to p.coldInk, "dewInk" to p.dewInk,
             "rainInk" to p.rainInk, "aqiInk" to p.aqiInk, "uvInk" to p.uvInk, "red" to p.red, "storm" to p.storm,
         )
         val grounds = mapOf("bg" to p.bg, "panel" to p.panel, "open" to p.open, "day" to p.day, "night" to p.night)
@@ -27,7 +27,7 @@ class TokensTest {
 
     @Test fun everyMarkClearsTheFloorOnThePanel() = themes.forEach { p ->
         mapOf(
-            "accent" to p.accent, "open hour" to p.window, "hot" to p.hot, "cold" to p.cold, "dew" to p.dew, "rain" to p.rain, "aqi" to p.aqi, "uv" to p.uv, "red" to p.red,
+            "accent" to p.accent, "open hour" to p.window, "temp" to p.temp, "hot" to p.hot, "scorch" to p.scorch, "cold" to p.cold, "dew" to p.dew, "rain" to p.rain, "aqi" to p.aqi, "uv" to p.uv, "red" to p.red,
             "storm" to p.storm, "faint" to p.faint,
         ).forEach { (name, color) ->
             listOf("panel" to p.panel, "open day" to p.open).forEach { (on, ground) -> assertRatio("$name on $on", p, color, ground, Tokens.MIN_MARK_CONTRAST) }
@@ -66,6 +66,17 @@ class TokensTest {
     @Test fun everyTextureShowsOnItsOwnColour() = themes.forEach { p ->
         val fills = Condition.entries.filter { it != Condition.UNKNOWN }.map { p.fill(it) } + p.fill(Condition.HOT, veryHot = true)
         fills.forEach { assertRatio("texture", p, p.textureOn(it), it, 2.2) }
+    }
+
+    @Test fun aSnowflakeIsWhite() = themes.forEach { p -> assertEquals(Palette.WHITE, p.textureOn(p.cold)) }
+
+    @Test fun theTemperatureLineLooksDifferentHotColdAndBetween() = themes.forEach { p ->
+        val states = listOf(20.0, 65.0, 99.0).map { p.temperature(it, Comfort()) }
+        for (a in states) for (b in states) if (a != b) {
+            val apart = listOf(16, 8, 0).sumOf { Math.abs((a shr it and 0xFF) - (b shr it and 0xFF)) }
+            assertTrue("%08X and %08X".format(a, b), apart >= 120)
+        }
+        assertEquals(3, states.distinct().size)
     }
 
     @Test fun greysAreNeverBluerThanTheyAreRed() = themes.forEach { p ->

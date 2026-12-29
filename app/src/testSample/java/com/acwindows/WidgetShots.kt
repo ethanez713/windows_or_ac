@@ -14,6 +14,7 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlin.math.cos
 
 /** Draws the widget at each size it is placed at, and the picture its picker entry shows, into ACW_SHOTS. */
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +42,12 @@ class WidgetShots {
         }
     }
 
+    /** Freezing to scorching and back each day, dry to humid with it. */
+    private fun swing() = SampleWeather.snapshot(now).run {
+        fun wave(middle: Double, reach: Double) = scores.indices.map { middle - reach * cos((it + now.hour) * Math.PI / 12) }
+        copy(tempSeries = wave(63.0, 36.0), dewSeries = wave(50.0, 20.0))
+    }
+
     private fun save(bmp: Bitmap, name: String) {
         File(out!!).mkdirs()
         File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -64,6 +71,8 @@ class WidgetShots {
             card("Office", 379, 110, true, base.copy(hours = 48)), card("Office", 440, 300, false, base.copy(hours = 48, showCloud = true)),
         ))
         sheet("widget-edges", listOf(
+            card("Swing", 379, 196, true, base.copy(hours = 48, showCloud = true), snapshot = swing()),
+            card("Swing", 379, 196, false, base.copy(hours = 24, showCloud = true), snapshot = swing()),
             card("Grandmother's lake house, upstairs", 379, 196, true, base.copy(hours = 72, textScalePct = 200)),
             card("Home", 182, 150, true, base.copy(hours = 12, textScalePct = 200)),
             card("Home", 379, 196, true, base.copy(hours = 24, textScalePct = 80, showCloud = true)),

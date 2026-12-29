@@ -35,7 +35,11 @@ class Palette(
     val accentBg: Int,
     /** An open hour. In light mode it is brighter than [accent], which has to carry white text. */
     val window: Int = accent,
+    /** The temperature line between its hot and cold marks. */
+    val temp: Int,
     val hot: Int,
+    /** Past the hot mark. [red] is the shade of it that reads as text. */
+    val scorch: Int,
     val cold: Int,
     val dew: Int,
     val rain: Int,
@@ -45,6 +49,7 @@ class Palette(
     val storm: Int,
     val cloud: Int,
     val accentInk: Int = accent,
+    val tempInk: Int = temp,
     val hotInk: Int = hot,
     val coldInk: Int = cold,
     val dewInk: Int = dew,
@@ -52,10 +57,10 @@ class Palette(
     val aqiInk: Int = aqi,
     val uvInk: Int = uv,
 ) {
-    /** An hour's colour. [veryHot] is past the temperature the line itself turns red at. */
+    /** An hour's colour. [veryHot] is past the temperature line's own hot mark. */
     fun fill(condition: Condition, veryHot: Boolean = false): Int = when (condition) {
         Condition.OPEN -> window
-        Condition.HOT -> if (veryHot) red else hot
+        Condition.HOT -> if (veryHot) scorch else hot
         Condition.COLD -> cold
         Condition.HUMID, Condition.DRY -> dew
         Condition.SMOKY -> aqi
@@ -67,6 +72,18 @@ class Palette(
     /** The colour a texture is drawn in: white where it shows, else a deep shade of the fill. */
     fun textureOn(fill: Int): Int =
         if (Tokens.contrastRatio(WHITE, fill) >= MIN_TEXTURE_CONTRAST) WHITE else Tokens.mix(fill, BLACK, 0.7f)
+
+    fun temperature(tempF: Double, comfort: Comfort): Int = when {
+        tempF >= comfort.tempLineHotF -> scorch
+        tempF <= comfort.tempLineColdF -> cold
+        else -> temp
+    }
+
+    fun temperatureInk(tempF: Double, comfort: Comfort): Int = when {
+        tempF >= comfort.tempLineHotF -> red
+        tempF <= comfort.tempLineColdF -> coldInk
+        else -> tempInk
+    }
 
     fun ink(factor: Factor, cold: Boolean = false): Int = when (factor) {
         Factor.TEMP -> if (cold) coldInk else hotInk
@@ -150,15 +167,18 @@ object Tokens {
         accent = 0xFF1FE08F.toInt(),
         onAccent = 0xFF032114.toInt(),
         accentBg = 0xFF0E3B28.toInt(),
+        temp = 0xFFFFB01F.toInt(),
         hot = 0xFFFF8A1F.toInt(),
-        cold = 0xFF5CE1FF.toInt(),
+        scorch = 0xFFFF3B30.toInt(),
+        cold = 0xFF00B4F0.toInt(),
         dew = 0xFFAE7BFF.toInt(),
-        rain = 0xFF3D9BFF.toInt(),
+        rain = 0xFF2E7DFF.toInt(),
         aqi = 0xFFFFD60A.toInt(),
         uv = 0xFF7BE83A.toInt(),
         red = 0xFFFF5C4D.toInt(),
         storm = 0xFFF56BFF.toInt(),
         cloud = 0xFFE4E1DD.toInt(),
+        rainInk = 0xFF5CA4FF.toInt(),
     )
 
     private val LIGHT = Palette(
@@ -180,8 +200,10 @@ object Tokens {
         onAccent = 0xFFFFFFFF.toInt(),
         accentBg = 0xFFC9F2DC.toInt(),
         window = 0xFF009E57.toInt(),
+        temp = 0xFFBF7600.toInt(),
         hot = 0xFFE05A00.toInt(),
-        cold = 0xFF0093C4.toInt(),
+        scorch = 0xFFD90F1E.toInt(),
+        cold = 0xFF0093D4.toInt(),
         dew = 0xFF7A35F0.toInt(),
         rain = 0xFF0A5CF5.toInt(),
         aqi = 0xFFAC8200.toInt(),
@@ -190,6 +212,7 @@ object Tokens {
         storm = 0xFFA80FC2.toInt(),
         cloud = 0xFF6B665F.toInt(),
         accentInk = 0xFF00703F.toInt(),
+        tempInk = 0xFF855200.toInt(),
         hotInk = 0xFFB04500.toInt(),
         coldInk = 0xFF006C91.toInt(),
         dewInk = 0xFF6A28DB.toInt(),

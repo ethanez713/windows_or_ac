@@ -59,7 +59,7 @@ internal fun OpenDay(
     val nowLabel = remember(points, clock) { clock.compact(LocalTime.now().let { it.hour * 60 + it.minute }) }
     val hour = picked ?: now?.toInt()
     val label = picked?.let { clock.compact(minutesOf(points[it].time)) } ?: nowLabel
-    val bits = remember(points, hour, unit, comfort) { hour?.let { readoutOf(points[it], comfort, unit) } ?: peaksOf(points, unit) }
+    val bits = remember(points, hour, unit, comfort) { hour?.let { readoutOf(points[it], comfort, unit) } ?: peaksOf(points, comfort, unit) }
 
     Column {
         OpenDayHead(day, name, comfort, unit, clock, range, onClose)
@@ -101,7 +101,7 @@ private fun readoutOf(p: ForecastPoint, c: Comfort, unit: TempUnit): List<Bit> =
     Bit("score", p.score.roundToInt().toString()) {
         ink(conditionOf(p, c))
     },
-    p.tempF?.let { Bit("temp", unit.deg(it)) { ink(Factor.TEMP, isTooCold(it, c)) } },
+    p.tempF?.let { Bit("temp", unit.deg(it)) { temperatureInk(it, c) } },
     p.dewPointF?.let { Bit("dew", unit.deg(it)) { dewInk } },
     humidityPct(p.tempF, p.dewPointF)?.let { Bit("RH", "$it%") { ink } },
     p.aqi?.let { Bit("AQI", "$it") { aqiBandInk(it) } },
@@ -110,9 +110,9 @@ private fun readoutOf(p: ForecastPoint, c: Comfort, unit: TempUnit): List<Bit> =
 )
 
 /** A day that isn't today has no present to read, so it reports its extremes. */
-private fun peaksOf(points: List<ForecastPoint>, unit: TempUnit): List<Bit> = listOfNotNull(
+private fun peaksOf(points: List<ForecastPoint>, c: Comfort, unit: TempUnit): List<Bit> = listOfNotNull(
     points.maxOfOrNull { it.score }?.let { Bit("score", it.roundToInt().toString()) { ink } },
-    points.mapNotNull { it.tempF }.maxOrNull()?.let { Bit("temp", unit.deg(it)) { hotInk } },
+    points.mapNotNull { it.tempF }.maxOrNull()?.let { Bit("temp", unit.deg(it)) { temperatureInk(it, c) } },
     points.mapNotNull { it.dewPointF }.maxOrNull()?.let { Bit("dew", unit.deg(it)) { dewInk } },
     points.mapNotNull { it.aqi }.maxOrNull()?.let { Bit("AQI", "$it") { aqiBandInk(it) } },
     points.mapNotNull { it.uvIndex }.maxOrNull()?.let { Bit("UV", "${it.roundToInt()}") { ink } },

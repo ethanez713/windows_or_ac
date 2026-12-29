@@ -76,11 +76,16 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         c.drawRoundRect(left, top, right, top + height, round, round, stroke)
     }
 
-    /** Through each hour's colour at the middle of its cell, clear where an hour has none; null when none has. */
-    private fun gradient(cells: Cells, colors: List<Int?>): LinearGradient? {
+    /**
+     * Through each hour's colour at the middle of its cell, clear where an hour has none; null
+     * when none has. A [brisk] one turns within the middle of the gap between two hours: a fade
+     * between opposite hues passes through grey.
+     */
+    private fun gradient(cells: Cells, colors: List<Int?>, brisk: Boolean = false): LinearGradient? {
         var last = colors.firstNotNullOfOrNull { it } ?: return null
         val hues = colors.map { hue -> hue?.also { last = it } ?: Tokens.withAlpha(last, 0f) }
-        val stops = hues.zipWithNext().flatMap { (a, b) -> (0 until BLEND_STEPS).map { Tokens.blend(a, b, it / BLEND_STEPS.toFloat()) } } + hues.last()
+        val steps = if (brisk) BRISK_STEPS else EVEN_STEPS
+        val stops = hues.zipWithNext().flatMap { (a, b) -> steps.map { Tokens.blend(a, b, it) } } + hues.last()
         return LinearGradient(
             cells.centre(0), 0f, cells.centre(maxOf(1, hues.lastIndex)), 0f,
             (stops + stops.takeIf { it.size == 1 }.orEmpty()).toIntArray(), null, Shader.TileMode.CLAMP,
@@ -139,66 +144,36 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         }
     }
 
-    /** Orange, turning red toward the comfort settings' hot mark and ice blue toward the cold one. Outside the full-score band it carries that weather's texture. */
+    /** Its colour says which side of the comfort settings' hot and cold marks it is on; it is broken outside the full-score band. */
     fun temperature(c: Canvas, plot: TempPlot, points: List<ForecastPoint>, comfort: Comfort, widthDp: Float = TEMP_STROKE) {
-        val curve = plot.curve(plot.temps)
-        if (curve.isEmpty()) return
-        stroke.strokeWidth = widthDp * dp
         stroke.color = Palette.BLACK
-        stroke.shader = gradient(plot.cells, points.map { p -> p.tempF?.let { temperatureColor(it, comfort) } })
-        c.drawPath(pathOf(curve), stroke)
+        stroke.strokeWidth = widthDp * dp
+        stroke.shader = gradient(plot.cells, points.map { p -> p.tempF?.let { palette.temperature(it, comfort) } }, brisk = true)
+        line(c, plot.curve(plot.temps), TEMP_DASH, comfort.tempMinIdealF..comfort.tempIdealF) { points[it].tempF }
         stroke.shader = null
-        beads(c, plot, plot.temps) { i ->
-            points[i].tempF?.let { t ->
-                when {
-                    t > comfort.tempIdealF -> Condition.HOT to temperatureColor(t, comfort)
-                    t < comfort.tempMinIdealF -> Condition.COLD to temperatureColor(t, comfort)
-                    else -> null
-                }
-            }
-        }
     }
 
-    fun temperatureColor(tempF: Double, comfort: Comfort): Int {
-        val toHot = 1 - (comfort.tempLineHotF - tempF) / TURN_F
-        val toCold = 1 - (tempF - comfort.tempLineColdF) / TURN_F
-        return if (toHot >= toCold) Tokens.blend(palette.hot, palette.red, toHot.coerceIn(0.0, 1.0).toFloat())
-            else Tokens.blend(palette.hot, palette.cold, toCold.coerceIn(0.0, 1.0).toFloat())
-    }
-
-    /** Dotted while the dew point is inside the full-score band; solid outside it, where it costs the hour. */
     fun dewPoint(c: Canvas, plot: TempPlot, points: List<ForecastPoint>, comfort: Comfort) {
-        val (outside, inside) = plot.curve(plot.dews).partition { piece ->
-            val mid = midpoint(points[piece.from].dewPointF, points[piece.to].dewPointF)
-            mid != null && (mid > comfort.dewPointIdealF || mid < comfort.dewPointMinIdealF)
-        }
         stroke.color = palette.dew
         stroke.strokeWidth = DEW_STROKE * dp
-        stroke.pathEffect = DashPathEffect(floatArrayOf(0.8f * dp, 3.8f * dp), 0f)
-        c.drawPath(pathOf(inside), stroke)
+        line(c, plot.curve(plot.dews), DEW_DOT, comfort.dewPointMinIdealF..comfort.dewPointIdealF) { points[it].dewPointF }
+    }
+
+    /** Solid while its reading is inside [comfortable], broken into [pattern] where it costs the hour. */
+    private fun line(
+        c: Canvas, curve: List<CurvePiece>, pattern: FloatArray, comfortable: ClosedFloatingPointRange<Double>, reading: (Int) -> Double?,
+    ) {
+        val (solid, broken) = curve.partition { piece -> midpoint(reading(piece.from), reading(piece.to)).let { it == null || it in comfortable } }
+        c.drawPath(pathOf(solid), stroke)
+        stroke.pathEffect = DashPathEffect(FloatArray(pattern.size) { pattern[it] * dp }, 0f)
+        c.drawPath(pathOf(broken), stroke)
         stroke.pathEffect = null
-        c.drawPath(pathOf(outside), stroke)
-        beads(c, plot, plot.dews) { i -> if ((points[i].dewPointF ?: 0.0) > comfort.dewPointIdealF) Condition.HUMID to palette.dew else null }
     }
 
     private fun pathOf(pieces: List<CurvePiece>) = Path().apply {
         pieces.forEachIndexed { i, piece ->
             if (i == 0 || pieces[i - 1].b != piece.a) moveTo(piece.a.x, piece.a.y)
             lineTo(piece.b.x, piece.b.y)
-        }
-    }
-
-    /** A texture's mark on a disc of its line's colour, every [BEAD_PITCH] or so along the hours [kind] names. */
-    private fun beads(c: Canvas, plot: TempPlot, values: List<Double?>, kind: (Int) -> Pair<Condition, Int>?) {
-        var last = -BEAD_PITCH * dp / 2
-        values.forEachIndexed { i, v ->
-            val x = plot.cells.centre(i)
-            if (v == null || x - last < BEAD_PITCH * dp || x + BEAD * dp > plot.width) return@forEachIndexed
-            val (condition, color) = kind(i) ?: return@forEachIndexed
-            last = x
-            fill.color = color
-            c.drawCircle(x, plot.y(v), BEAD * dp / 2, fill)
-            textures.draw(c, condition, x, plot.y(v), BEAD * dp * 0.68f, palette.textureOn(color))
         }
     }
 
@@ -211,21 +186,15 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         fun face(ink: Ink) = if (ink == Ink.SCALE) type.medium else type.bold
         fun size(ink: Ink) = if (ink == Ink.SCALE) scaleSp else valueSp
         labelTemps(
-            plot, levels, BEAD * dp, 2.5f * dp, 4 * dp, nameDew, reserved, now,
+            plot, levels, TEMP_STROKE * dp, 2.5f * dp, 4 * dp, nameDew, reserved, now,
         ) { text, ink -> width(text, size(ink), face(ink)) to capHeight(size(ink)) }.forEach { l ->
             val color = when (l.ink) {
-                Ink.TEMP -> temperatureInk(l.value, comfort, unit)
+                Ink.TEMP -> palette.temperatureInk(unit.toF(l.value), comfort)
                 Ink.DEW -> palette.dewInk
                 Ink.SCALE -> palette.muted
             }
             text(c, l.text, l.box.left, l.box.bottom, size(l.ink), face(l.ink), color, halo = palette.day)
         }
-    }
-
-    private fun temperatureInk(value: Double, comfort: Comfort, unit: TempUnit) = when {
-        value >= unit.fromF(comfort.tempLineHotF) -> palette.red
-        value <= unit.fromF(comfort.tempLineColdF) -> palette.coldInk
-        else -> palette.hotInk
     }
 
     /** The colour of one hour's score: open, or whatever holds it down. */
@@ -287,13 +256,13 @@ internal class GraphPainter(val palette: Palette, val type: GraphType, val dp: F
         const val TEMP_STROKE = 2.6f
         const val DEW_STROKE = 2.2f
         const val PAST_ALPHA = 0.5f
-        const val BLEND_STEPS = 4
+        val EVEN_STEPS = listOf(0f, 0.25f, 0.5f, 0.75f)
+        val BRISK_STEPS = listOf(0f, 0f, 0.5f, 1f)
         const val CLOUD_SPACING = 2.4f
 
-        /** The line starts to turn this many degrees short of its hot or cold mark. */
-        const val TURN_F = 8.0
-        const val BEAD = 9f
-        const val BEAD_PITCH = 38f
+        /** On and off lengths in dp. The dew point is dots and the temperature dashes, so the two stay apart when both are broken. */
+        val DEW_DOT = floatArrayOf(0.4f, 4.4f)
+        val TEMP_DASH = floatArrayOf(4.5f, 5f)
 
         /** The widths of bar, in dp, a texture fills: under the first it cannot be made out. */
         const val TEXTURE_MIN = 5f

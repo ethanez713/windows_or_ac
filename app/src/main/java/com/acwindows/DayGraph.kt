@@ -80,20 +80,8 @@ internal class DayGraph(
         cursor?.let { g.upright(c, it, 0f, tempHeight, palette.ink, CURSOR_DP) }
         g.dewPoint(c, plot, points, comfort)
         g.temperature(c, plot, points, comfort)
-        cursor?.let { x ->
-            heightAt(plot.temps, x)?.let { y ->
-                val at = points[cells.indexAt(x)].tempF
-                g.dot(c, x, y, 4f, at?.let { g.temperatureColor(it, comfort) } ?: palette.hot)
-            }
-            heightAt(plot.dews, x)?.let { g.dot(c, x, it, 4f, palette.dew) }
-        }
         g.tempLabels(c, plot, comfort, unit, levels, VALUE_SP, SCALE_SP, nameDew = true, now = nowLine(tempHeight))
     }
-
-    private fun heightAt(values: List<Double?>, x: Float): Float? =
-        plot.curve(values).firstOrNull { x >= it.a.x && x <= it.b.x }?.let { p ->
-            if (p.b.x == p.a.x) p.a.y else p.a.y + (x - p.a.x) / (p.b.x - p.a.x) * (p.b.y - p.a.y)
-        }
 
     /** One running value as a bar along the day, its name at the left and a reading at its hour. */
     private class Strip(

@@ -230,7 +230,7 @@ private fun SeriesToggles(cfg: ForecastWidgetConfig, onChange: (ForecastWidgetCo
     class Series(val name: String, val on: Boolean, val hue: Int, val set: (Boolean) -> ForecastWidgetConfig)
     val p = Skin.palette
     val all = listOf(
-        Series("Temperature", cfg.showTemp, p.hot) { cfg.copy(showTemp = it) },
+        Series("Temperature", cfg.showTemp, p.temp) { cfg.copy(showTemp = it) },
         Series("Dew point", cfg.showDew, p.dew) { cfg.copy(showDew = it) },
         Series("Rain", cfg.showRain, p.rain) { cfg.copy(showRain = it) },
         Series("Air quality", cfg.showAqi, p.aqi) { cfg.copy(showAqi = it) },

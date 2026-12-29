@@ -219,7 +219,7 @@ private fun TemperatureSpread(sources: List<SourceReading>, c: Consensus, cfg: A
                 readings.forEachIndexed { i, r ->
                     val weight = cfg.sourceWeights[r.source] ?: 1.0
                     val radius = if (weight <= 0) 3f else if (weight > 1) 7f else 5f
-                    g.dot(out, x(values[i]), lineY, radius, Tokens.withAlpha(palette.hot, if (weight <= 0) 0.4f else 0.85f))
+                    g.dot(out, x(values[i]), lineY, radius, Tokens.withAlpha(palette.temp, if (weight <= 0) 0.4f else 0.85f))
                 }
                 readings.indices.sortedBy { values[it] }.forEach { i ->
                     val name = sourceInfo(readings[i].source).short

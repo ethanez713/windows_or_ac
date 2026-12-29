@@ -177,7 +177,7 @@ private fun OpenWindowsSection(d: SettingsDraft, onChange: (SettingsDraft) -> Un
         RampBox("full to", ramp.fullTo.text) { onChange(set(ramp.copy(fullTo = ramp.fullTo.copy(text = it)))) },
         RampBox("0 above", ramp.zeroAbove.text) { onChange(set(ramp.copy(zeroAbove = ramp.zeroAbove.copy(text = it)))) },
     )
-    FactorRow("Temp ${d.unit.suffix}", Color(p.hotInk), Color(p.hot), rampBoxes(d.temp) { d.copy(temp = it) })
+    FactorRow("Temp ${d.unit.suffix}", Color(p.tempInk), Color(p.temp), rampBoxes(d.temp) { d.copy(temp = it) })
     Row(
         Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,

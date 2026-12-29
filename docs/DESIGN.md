@@ -50,12 +50,16 @@ top of the home screen.
 
 - **A condition is a colour and a texture together** (`Condition.kt`, `Textures.kt`): chevrons
   for heat, snowflakes for cold, waves for humid air, drops for rain, bolts for storms, specks
-  for smoke. The same pair marks score bars, rain columns, the widget's WIN bar and the beads
-  on a line, so what a day is like can be read without its numbers. An open hour is plain.
+  for smoke. The same pair marks score bars, rain columns
+  and the widget's WIN bar, so what a day is like can be read without its numbers. An open hour is plain.
 - A closed hour's bar is never shorter than one texture mark, so its reason shows at a score of 0.
 - Temperature and dew point share one axis because they share a unit. Neither needs a label:
-  dew point is always the lower. Both keep one thickness. The dew line is dotted inside its
-  comfort band and solid outside, where it costs the hour.
+  dew point is always the lower.
+- **A line shows its state only in its own colour and stroke**, never with marks set on it or a
+  change of thickness. Solid is comfortable and broken is not: the dew point turns to dots and
+  the temperature to dashes outside their full-score bands. The temperature is amber, red past
+  its hot mark and blue past its cold one, and turns quickly, because amber fading to blue goes
+  through grey.
 - Rain is columns: **height is the chance, width is the intensity**. At the plot edge, clamp
   a column's centre and never its width.
 - Air quality, UV and cloud are thin round-ended bars, since one running value has no shape to

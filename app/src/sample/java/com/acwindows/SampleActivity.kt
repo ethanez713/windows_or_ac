@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
+import kotlin.math.cos
 
 /** Shows one [Scene] of sample data. Each is a state the real app reaches only when something goes wrong or gets long. */
 class SampleActivity : ComponentActivity() {
@@ -73,6 +74,8 @@ internal enum class Scene(val content: @Composable (onBack: () -> Unit) -> Unit)
     LOCATION_NOT_ALLOWED({ Home(selected = SampleWeather.here, mode = LocationProvider.LocationMode.NOT_ALLOWED) }),
     BELOW_ZERO({ Home(edited { p, h -> p.copy(tempF = p.tempF!! - 85, dewPointF = p.dewPointF!! - 80 + h % 3) }) }),
     FLAT({ Home(edited { p, _ -> p.copy(tempF = 60.0, dewPointF = 58.0) }) }),
+    /** Freezing at dawn and scorching by afternoon, so every state of both lines shows at once. */
+    SWING({ Home(edited { p, h -> cos(h * Math.PI / 12).let { p.copy(tempF = 63 - 36 * it, dewPointF = 50 - 20 * it) } }) }),
     SPIKE({ Home(edited { p, h -> p.copy(tempF = if (h == 0) 97.0 else 62.0) }) }),
     MISSING_HOURS({ Home(edited { p, h -> if (h in 8..13) p.copy(tempF = null, dewPointF = null, aqi = null, uvIndex = null, precipProb = null, precipIn = null) else p }) }),
     NO_READINGS({ Home(edited { p, _ -> p.copy(tempF = null, dewPointF = null, aqi = null, uvIndex = null, cloudPct = null, precipProb = null, precipIn = null) }) }),
