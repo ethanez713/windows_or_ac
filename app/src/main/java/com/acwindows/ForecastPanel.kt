@@ -90,6 +90,7 @@ object ForecastPanel {
             c.save()
             c.translate(gutter, 0f)
             strips.zip(barTops).forEach { (strip, y) -> drawStrip(strip, y, barH) }
+            barTops.lastOrNull()?.let { drawMidnights(bottom, it + barH) }
             g.upright(c, nowPosition * cells.cell, top, bottom, palette.ink, 1f)
             c.translate(0f, top)
             val scale = drawPlot(bottom - top)
@@ -103,6 +104,10 @@ object ForecastPanel {
             drawAxis(axisH)
             icon(R.drawable.ic_refresh, w - 20 * dp, h - 18 * dp, 12f, palette.muted)
         }
+
+        private fun drawMidnights(top: Float, bottom: Float) = points.indices.drop(1)
+            .filter { minutesOf(points[it].time) == 0 }
+            .forEach { g.upright(c, cells.left(it), top, bottom, palette.faint, 1f) }
 
         private inner class Strip(val tag: String, val ink: Int, val color: (ForecastPoint) -> Int?, val over: (top: Float, height: Float) -> Unit = { _, _ -> })
 
@@ -154,6 +159,7 @@ object ForecastPanel {
             )
             val levels = levelsOf(plot, height)
             levels.forEach { g.level(c, plot.y(it.toDouble()), cells.width, palette.line) }
+            drawMidnights(0f, height)
             val columns = if (!widget.showRain) emptyList() else g.rainColumns(c, points, 60, cells, height, height, alpha = 0.75f) { p ->
                 hasRain(p) && !(widget.hideUnlikelyRain && (p.precipProb ?: 0.0) < comfort.rainProbIdeal && (p.precipIn ?: 0.0) <= 0)
             }
